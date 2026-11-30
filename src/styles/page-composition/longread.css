@@ -158,6 +158,11 @@
   object-fit: cover;
 }
 
+.longread__people-photo_placeholder {
+  display: block;
+  background: #dcdcdc;
+}
+
 .longread__placeholder {
   width: 100%;
   aspect-ratio: 3 / 2;
@@ -207,6 +212,16 @@
   padding: 20px 24px;
   border-radius: var(--rounded-element-border-radius);
   background: #e8e8e8;
+}
+
+.longread__sources > p {
+  margin: 0 0 0.6em;
+  font-size: var(--text_secondary-size);
+  line-height: var(--text_secondary-line-height);
+}
+
+.longread__sources > p:last-child {
+  margin-bottom: 0;
 }
 
 .longread__sources ul {
@@ -449,6 +464,51 @@
 
 .longread figure.longread__full figcaption {
   padding: 0 var(--layout-padding-horizontal);
+}
+
+/* Плашки-ссылки на внешние материалы (новости, проекты) */
+
+.longread__link-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-bottom: var(--text_primary-line-height);
+}
+
+.longread__link-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--rounded-element-border-radius);
+  background: #e8e8e8;
+  text-decoration: none;
+  color: inherit;
+  transition: background 0.15s ease;
+}
+
+.longread__link-card:hover {
+  background: #dedede;
+}
+
+.longread__link-card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: calc(var(--rounded-element-border-radius) - 4px);
+  background: #d0d0d0;
+}
+
+.longread__link-card-title {
+  font-size: var(--text_secondary-size);
+  line-height: var(--text_secondary-line-height);
+}
+
+@media screen and (max-width: 767px) {
+  .longread__link-cards {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Две картинки рядом (скрины интерфейса) */

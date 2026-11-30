@@ -10,15 +10,19 @@
     box-sizing: border-box;
     margin: 0;
     padding: 0.2em 0 0.2em 0.75em;
-    border-left: 2px solid #fc3f1d;
+    border-left: 2px solid var(--review-comment-color, #fc3f1d);
     font-family: var(--font-text);
     font-size: var(--text_caption-size);
     line-height: var(--text_caption-line-height);
     font-style: normal;
     font-weight: 400;
-    color: #fc3f1d;
+    color: var(--review-comment-color, #fc3f1d);
     white-space: pre-line;
     text-align: left;
+  }
+
+  .review-comment_blue {
+    --review-comment-color: #2f6fed;
   }
 
   /* grid-column: auto — чтобы координаты считались от всей статьи, а не от колонки текста */
@@ -43,12 +47,16 @@
   .review-comment_lost {
     margin-bottom: var(--text_primary-line-height);
     padding: 0.75em 1em;
-    border: 2px solid #fc3f1d;
+    border: 2px solid var(--review-comment-color, #fc3f1d);
     border-radius: 12px;
   }
 
   ::highlight(review-comment) {
     background-color: rgba(252, 63, 29, 0.16);
+  }
+
+  ::highlight(review-comment-blue) {
+    background-color: rgba(47, 111, 237, 0.14);
   }
 </style>
 <script type="application/json" id="review-comments-data">{{ reviewComments | dump | replace("<", "\\u003c") | safe }}</script>
@@ -90,13 +98,14 @@
     }
 
     const blocks = [...root.querySelectorAll("p, h1, h2, h3, h4, li, figcaption, footer")];
-    const ranges = [];
+    const rangesByColor = { red: [], blue: [] };
     const placed = [];
 
     comments.forEach((item) => {
       const quote = String(item.quote || "").replace(/\s+/g, " ").trim();
       const note = document.createElement("aside");
-      note.className = "review-comment";
+      const color = item.color === "blue" ? "blue" : "red";
+      note.className = "review-comment" + (color === "blue" ? " review-comment_blue" : "");
       if (item.author) {
         const author = document.createElement("span");
         author.className = "review-comment__author";
@@ -116,12 +125,13 @@
         root.prepend(note);
         return;
       }
-      ranges.push(match.range);
+      rangesByColor[color].push(match.range);
       placed.push({ note, block: match.el });
     });
 
     if (window.Highlight && CSS.highlights) {
-      CSS.highlights.set("review-comment", new Highlight(...ranges));
+      if (rangesByColor.red.length) CSS.highlights.set("review-comment", new Highlight(...rangesByColor.red));
+      if (rangesByColor.blue.length) CSS.highlights.set("review-comment-blue", new Highlight(...rangesByColor.blue));
     }
 
     function layout() {
