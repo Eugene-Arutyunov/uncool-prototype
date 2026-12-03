@@ -18,7 +18,7 @@
   var SVG = "http://www.w3.org/2000/svg";
 
   /* технологии — отдельными точками, события показаны */
-  var state = { tech: "nodes", events: true, selected: null, size: "large" };
+  var state = { tech: "nodes", events: true, selected: null, size: "small" };
 
   /* ---------- Из network.js: сеть ---------- */
 
@@ -495,14 +495,16 @@
   /* ---------- Переключатель размера ---------- */
 
   var buttons = document.querySelectorAll("[data-size]");
-  function setSize(size) {
-    state.size = size === "small" ? "small" : "large";
-    try { localStorage.setItem("tiles-size", state.size); } catch (e) {}
+  /* выбор запоминается, только когда человек сам нажал на переключатель */
+  var SIZE_KEY = "tiles-size-v2";
+  function setSize(size, remember) {
+    state.size = size === "large" ? "large" : "small";
+    if (remember) try { localStorage.setItem(SIZE_KEY, state.size); } catch (e) {}
     document.body.classList.toggle("tiles_small", state.size === "small");
     buttons.forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.size === state.size ? "true" : "false"); });
     layout();
   }
-  buttons.forEach(function (b) { b.addEventListener("click", function () { setSize(b.dataset.size); }); });
+  buttons.forEach(function (b) { b.addEventListener("click", function () { setSize(b.dataset.size, true); }); });
 
   var resizeTimer = null;
   window.addEventListener("resize", function () {
@@ -511,8 +513,8 @@
   });
 
   var saved = null;
-  try { saved = localStorage.getItem("tiles-size"); } catch (e) {}
-  setSize(saved || "large");
+  try { saved = localStorage.getItem(SIZE_KEY); } catch (e) {}
+  setSize(saved || "small");
   light(null);
   if (location.hash.length > 1) select(decodeURIComponent(location.hash.slice(1)));
 })();

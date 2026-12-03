@@ -144,3 +144,15 @@
 }
 
 .tiles-mini__cell.is-focus { outline: 1px solid #fff; outline-offset: 1px; }
+
+/* Кнопки переключателя — иконки одного размера */
+.tiles-switch__item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 28px;
+  padding: 0;
+}
+
+.tiles-switch__item svg { display: block; fill: currentColor; }

@@ -19,8 +19,13 @@ title: Сеть плитками — прототип
 </head>
 <body class="net tiles">
   <div class="tiles-switch net-seg" role="group" aria-label="Размер плиток">
-    <button class="net-seg__item" type="button" data-size="large" aria-pressed="true">Крупно</button>
-    <button class="net-seg__item" type="button" data-size="small" aria-pressed="false">Мелко</button>
+    {#- иконки одного размера: «мелко» — девять квадратов, «крупно» — четыре -#}
+    <button class="net-seg__item tiles-switch__item" type="button" data-size="small" aria-pressed="true" aria-label="Мелко" title="Мелко">
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M0 0h4v4H0zM6 0h4v4H6zM12 0h4v4h-4zM0 6h4v4H0zM6 6h4v4H6zM12 6h4v4h-4zM0 12h4v4H0zM6 12h4v4H6zM12 12h4v4h-4z"/></svg>
+    </button>
+    <button class="net-seg__item tiles-switch__item" type="button" data-size="large" aria-pressed="false" aria-label="Крупно" title="Крупно">
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M0 0h7v7H0zM9 0h7v7H9zM0 9h7v7H0zM9 9h7v7H9z"/></svg>
+    </button>
   </div>
 
   <main class="tiles-grid" id="tiles-grid" aria-label="Истории, герои, события и технологии"></main>
