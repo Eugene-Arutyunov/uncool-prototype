@@ -107,3 +107,48 @@
 
 /* Карточка белая, текст в ней — тёмный, как на /network/ */
 .tiles .net-cards { color: var(--net-ink); }
+
+/* Миниатюра в левом нижнем углу: все плитки квадратиками, горящие — светлые */
+.tiles-mini {
+  position: fixed;
+  left: 14px;
+  bottom: 14px;
+  z-index: 1;
+  padding: 10px;
+  border-radius: 8px;
+  background: rgba(20, 20, 20, .82);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  pointer-events: none;
+}
+
+.tiles-mini__grid {
+  display: grid;
+  grid-template-columns: repeat(var(--row, 16), 7px);
+  gap: 2px;
+}
+
+.tiles-mini__cell {
+  width: 7px;
+  height: 7px;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, .55);
+  transition: background-color .15s ease, box-shadow .15s ease;
+}
+
+.tiles-mini.is-dim .tiles-mini__cell { background: rgba(255, 255, 255, .12); }
+
+.tiles-mini.is-dim .tiles-mini__cell.is-on {
+  background: #fff;
+  box-shadow: 0 0 4px rgba(255, 255, 255, .8);
+}
+
+.tiles-mini__cell.is-focus { outline: 1px solid #fff; outline-offset: 1px; }
+
+.tiles-mini__count {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1;
+  color: rgba(255, 255, 255, .7);
+  font-variant-numeric: tabular-nums;
+}
