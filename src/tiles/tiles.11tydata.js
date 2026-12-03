@@ -1,0 +1,35 @@
+/*
+  Данные страницы /tiles/ — та же сеть, что на /network/, только точки показаны плитками-картинками.
+  Сеть берётся из network.11tydata.js без изменений, сюда добавляется картинка для каждой точки.
+
+  Картинки: src/assets/tiles/<имя>.jpg — фото, обработанные скриптом glow_screen.py (эффект светящегося экрана).
+  Какая картинка у какой точки:
+    история с картинкой в markup.js и герой с портретом — имя файла их картинки;
+    остальные — по таблице queries.json (тип, название точки, имя файла, запрос в Яндекс.Картинках).
+  Откуда взят каждый исходник — sources.json и «Плитки — источники картинок.md».
+*/
+const network = require("../network/network.11tydata.js");
+const markup = require("../network/markup.js");
+const queries = require("./queries.json");
+const sizes = require("./sizes.json");
+
+const stem = (file) => file.replace(/\.[^.]+$/, "");
+
+/* ключ — тип и название точки, как их называет network.js: story:Лавка, hero:Аркадий Волож, tech:Карты, event:… */
+const names = {};
+markup.stories.forEach((s) => { if (s.image) names["story:" + s.short] = stem(s.image); });
+for (const name in markup.photos) names["hero:" + name] = stem(markup.photos[name]);
+queries.forEach(([kind, label, file]) => { names[kind + ":" + label] = file; });
+
+const tiles = {};
+for (const key in names) {
+  const size = sizes[names[key]];
+  if (size) tiles[key] = { src: "/assets/tiles/" + names[key] + ".jpg", w: size[0], h: size[1] };
+}
+
+const net = JSON.parse(network.netJson);
+net.tiles = tiles;
+
+module.exports = {
+  tilesJson: JSON.stringify(net).replace(/</g, "\\u003c"),
+};

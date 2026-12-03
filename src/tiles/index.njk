@@ -1,0 +1,31 @@
+---
+permalink: tiles/
+eleventyExcludeFromCollections: true
+title: Сеть плитками — прототип
+---
+{#- Прототип отображения «сеть плитками»: те же точки и карточки, что на /network/,
+    но каждая точка — плитка-картинка, а раскладка — сетка, как на rekall.me.
+    Не в навигации и закрыт от индексации. Данные: tiles.11tydata.js. Код и стили: /assets/tiles/. -#}
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{{ title }}</title>
+  <link rel="stylesheet" href="/bundle.css">
+  <link rel="stylesheet" href="/assets/network/network.css">
+  <link rel="stylesheet" href="/assets/tiles/tiles.css">
+</head>
+<body class="net tiles">
+  <div class="tiles-switch net-seg" role="group" aria-label="Размер плиток">
+    <button class="net-seg__item" type="button" data-size="large" aria-pressed="true">Крупно</button>
+    <button class="net-seg__item" type="button" data-size="small" aria-pressed="false">Мелко</button>
+  </div>
+
+  <main class="tiles-grid" id="tiles-grid" aria-label="Истории, герои, события и технологии"></main>
+
+  <script type="application/json" id="net-data">{{ tilesJson | safe }}</script>
+  <script src="/assets/tiles/tiles.js"></script>
+</body>
+</html>

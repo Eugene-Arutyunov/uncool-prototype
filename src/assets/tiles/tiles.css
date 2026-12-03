@@ -1,0 +1,109 @@
+/* Прототип «сеть плитками». Страница /tiles/.
+   Фон чёрный, чтобы было видно свечение плиток. Сетка — как на rekall.me: колонки без зазоров;
+   промежутки между картинками даёт чёрное поле вокруг каждого «экрана».
+   Карточки — из network.css без изменений. */
+
+.tiles {
+  background: #000;
+  color: #fff;
+}
+
+/* Переключатель размера — в левом верхнем углу, поверх сетки */
+.tiles-switch {
+  position: fixed;
+  top: 14px;
+  left: 14px;
+  z-index: 3;
+  padding: 3px;
+  border-radius: 8px;
+  background: rgba(20, 20, 20, .82);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.tiles .tiles-switch .net-seg__item {
+  background: transparent;
+  color: rgba(255, 255, 255, .6);
+}
+
+.tiles .tiles-switch .net-seg__item:hover { color: #fff; }
+
+.tiles .tiles-switch .net-seg__item[aria-pressed="true"] {
+  background: #fff;
+  color: #111;
+}
+
+/* Сетка */
+.tiles-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--columns, 3), minmax(0, 1fr));
+  align-items: start;
+  padding-top: 58px;
+}
+
+.tiles-grid__column { min-width: 0; }
+
+.tile {
+  position: relative;
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: opacity .15s ease, filter .15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.tile__image {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.tile_empty { aspect-ratio: 4 / 3; }
+
+/* Подпись лежит в чёрном поле под «экраном» и видна при наведении и у выбранной плитки */
+.tile__label {
+  position: absolute;
+  right: 9%;
+  bottom: 2.5%;
+  left: 9%;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.25;
+  text-align: left;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transition: opacity .15s ease;
+  pointer-events: none;
+}
+
+.tile_empty .tile__label { bottom: 45%; opacity: .6; white-space: normal; }
+
+.tile.is-focus .tile__label,
+.tile.is-selected .tile__label,
+.tile:focus-visible .tile__label { opacity: 1; }
+
+.tile:focus-visible { outline: 1px dashed rgba(255, 255, 255, .5); outline-offset: -6px; }
+
+/* Мелкая сетка: подписи мельче */
+.tiles_small .tile__label { font-size: 11px; bottom: 1%; }
+
+/* Наведение или выбор: всё, что не связано с плиткой, гаснет */
+.tiles-grid.is-dim .tile {
+  opacity: .14;
+  filter: grayscale(.8);
+}
+
+.tiles-grid.is-dim .tile.is-on {
+  opacity: 1;
+  filter: none;
+}
+
+/* Карточка белая, текст в ней — тёмный, как на /network/ */
+.tiles .net-cards { color: var(--net-ink); }
