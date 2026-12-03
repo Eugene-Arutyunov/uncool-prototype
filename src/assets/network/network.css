@@ -1,0 +1,484 @@
+/* Прототип сети. Страница /network/.
+
+   Палитра: тёплая бумага, чернила, серый и один акцент.
+   Тип точки читается по форме, а не по цвету; цвет занят одним делом — показывает выбранное.
+   Бумага и серые — с референса andrewtrousdale.com, акцент — красный Яндекса из tokens/colors.css. */
+
+.net {
+  --net-paper: #f5f6f2;
+  --net-ink: #111;
+  --net-grey: #888;
+  --net-line: #c4c5bd;
+  --net-faint: #e3e4dd;
+  --net-accent: var(--color-hover, #fc3f1d);
+
+  margin: 0;
+  background: var(--net-paper);
+  color: var(--net-ink);
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.net__bar {
+  padding: 14px 20px 10px;
+  border-bottom: 1px solid var(--net-faint);
+}
+
+.net__title {
+  margin: 0 0 10px;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.net__draft {
+  margin-left: 8px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--net-grey);
+}
+
+.net__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+}
+
+.net-seg {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.net-seg__label {
+  margin-right: 6px;
+  color: var(--net-grey);
+}
+
+.net-seg__item {
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--net-faint);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.net-seg__item[aria-pressed="true"] {
+  background: var(--net-ink);
+  color: #fff;
+}
+
+.net-check {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.net-check input { accent-color: var(--net-ink); }
+
+.net-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  color: var(--net-grey);
+}
+
+.net-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Сцена */
+
+.net__canvas {
+  overflow-x: auto;
+}
+
+.net__stage {
+  position: relative;
+  overflow: hidden;
+}
+
+.net__stage svg {
+  display: block;
+  -webkit-tap-highlight-color: transparent;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  transition: transform .7s cubic-bezier(.16, 1, .3, 1);
+}
+
+.net__stage svg.is-dragging {
+  cursor: grabbing;
+  transition: transform .1s linear;
+}
+
+/* Кнопки масштаба */
+.net-zoom {
+  position: fixed;
+  left: 20px;
+  bottom: 20px;
+  z-index: 2;
+  display: flex;
+  gap: 2px;
+}
+
+.net-zoom__item {
+  min-width: 32px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: #fff;
+  box-shadow: 0 1px 0 rgba(17, 17, 17, .06), 0 4px 14px rgba(17, 17, 17, .08);
+  color: var(--net-ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.net-zoom__item:hover { color: var(--net-accent); }
+
+.net-axis__line { stroke: var(--net-faint); stroke-width: 1; }
+.net-axis__label { fill: var(--net-grey); font-size: calc(11px * var(--ls, 1)); }
+
+/* Линии. Сплошная — герой или событие в истории. Пунктир из точек — общая технология. */
+.net-edge { fill: none; stroke: var(--net-line); stroke-width: 1; }
+.net-edge_unsure { stroke-dasharray: 4 3; }
+.net-edge_event { stroke-width: .8 !important; }
+.net-edge_tech { stroke: var(--net-grey); stroke-width: 1.6; stroke-dasharray: 0.1 5; stroke-linecap: round; }
+
+.net-thread { fill: none; stroke: var(--net-grey); stroke-width: 1.8; stroke-dasharray: 0.1 6; stroke-linecap: round; }
+.net-thread__hit { fill: none; stroke: transparent; stroke-width: 12; cursor: pointer; }
+.net-thread__label { display: none; fill: var(--net-ink); font-style: italic; }
+.net-thread-group.is-on .net-thread__label { display: inline; }
+
+/* Точки */
+.net-node { cursor: pointer; outline: none; }
+.net-node__hit { fill: transparent; }
+.net-node__shape_story { fill: var(--net-ink); }
+.net-node__shape_person { fill: #fff; stroke: var(--net-ink); stroke-width: 1.4; }
+.net-node__shape_org { fill: #fff; stroke: var(--net-ink); stroke-width: 1.4; }
+.net-node__shape_event { fill: var(--net-grey); }
+.net-node__shape_tech { fill: #fff; stroke: var(--net-ink); stroke-width: 1.4; stroke-linejoin: round; }
+.net-node__count { font-size: 10px; fill: var(--net-ink); pointer-events: none; }
+.net-node__photo { filter: grayscale(1); pointer-events: none; }
+.net-node__rim { fill: none; stroke: var(--net-ink); stroke-width: 1.4; }
+.net-node__initials { fill: var(--net-ink); font-weight: 500; pointer-events: none; }
+.net-node.is-selected .net-node__rim { stroke: var(--net-accent); stroke-width: 3; }
+.net-node.is-selected .net-node__photo { filter: none; }
+.net-node.is-selected .net-node__initials { fill: #fff; }
+
+.net-node:focus-visible .net-node__hit { stroke: var(--net-ink); stroke-width: 1; stroke-dasharray: 2 2; }
+
+.net-label {
+  font-size: calc(11px * var(--ls, 1));
+  fill: var(--net-ink);
+  paint-order: stroke;
+  stroke: var(--net-paper);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.net-label_story { font-weight: 500; }
+.net-label_event { font-size: calc(9px * var(--ls, 1)); }
+.net-label_minor { fill: var(--net-grey); display: none; }
+.net-node:hover .net-label_minor,
+.net-node.is-on .net-label_minor { display: inline; }
+
+/* Издалека событий не видно: они проявляются при приближении, их подписи — ещё ближе.
+   События выбранной точки видны на любом расстоянии. */
+.net-node, .net-edge, .net-thread-group { transition: opacity .35s; }
+svg:not(.z-events) .net-node_event,
+svg:not(.z-events) .net-edge_event { opacity: 0; pointer-events: none; }
+.z-names .net-node_event .net-label_minor { display: inline; }
+.has-selection .net-node_event.is-on { pointer-events: auto; }
+
+/* Выбрана точка: несвязанное бледнеет, связи становятся чернильными, сама точка — акцентной. */
+.has-selection .net-node,
+.has-selection .net-edge,
+.has-selection .net-thread-group { opacity: .08; }
+.has-selection .net-node.is-on,
+.has-selection .net-thread-group.is-on { opacity: 1; }
+.has-selection .net-edge.is-on { opacity: 1; stroke: var(--net-ink); }
+.has-selection .net-thread-group.is-on .net-thread { stroke: var(--net-ink); }
+
+.net-node.is-selected .net-node__shape_story,
+.net-node.is-selected .net-node__shape_event { fill: var(--net-accent); }
+.net-node.is-selected .net-node__shape_person,
+.net-node.is-selected .net-node__shape_org,
+.net-node.is-selected .net-node__shape_tech { fill: var(--net-accent); stroke: var(--net-accent); }
+.net-node.is-selected .net-node__count { fill: #fff; }
+.net-thread-group.is-selected .net-thread { stroke: var(--net-accent) !important; stroke-width: 2.4; }
+
+/* Карточки точки, как на andrewtrousdale.com: карточка текста плавает у правого нижнего угла
+   с отступом от краёв, а фото или видео лежит в такой же белой карточке поменьше
+   и выглядывает из-за неё сверху слева. */
+
+.net-cards {
+  position: fixed;
+  right: 44px;
+  bottom: 44px;
+  z-index: 2;
+  width: 300px;
+  animation: net-card-in .5s cubic-bezier(.16, 1, .3, 1);
+}
+
+.net-cards[hidden] { display: none; }
+
+@keyframes net-card-in {
+  from { opacity: 0; transform: translateY(14px) scale(.97); }
+}
+
+.net-media {
+  position: absolute;
+  right: 48%;
+  bottom: calc(100% - 44px);
+  z-index: -1;
+  box-sizing: border-box;
+  width: 210px;
+  margin: 0;
+  padding: 6px;
+  border-radius: 7px;
+  background: #fff;
+  box-shadow: 0 1px 0 rgba(17, 17, 17, .06), 0 10px 30px rgba(17, 17, 17, .10);
+  animation: net-media-in .7s cubic-bezier(.16, 1, .3, 1);
+}
+
+.net-media[hidden] { display: none; }
+.net-media_wide { width: 270px; }
+
+@keyframes net-media-in {
+  from { opacity: 0; transform: translate(30px, 40px) scale(.9); }
+}
+
+.net-media__image {
+  display: block;
+  width: 100%;
+  max-height: 250px;
+  object-fit: cover;
+  object-position: center top;
+  border-radius: 3px;
+}
+
+.net-media { cursor: pointer; }
+
+/* по нажатию карточка с фото или видео выходит вперёд */
+.net-cards.is-media-front .net-media { z-index: 1; }
+
+.net-media__video {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--net-ink);
+}
+
+.net-media__still {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.net-media__play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .92);
+}
+
+.net-media__play::after {
+  content: "";
+  position: absolute;
+  top: 14px;
+  left: 18px;
+  border: 8px solid transparent;
+  border-left: 13px solid var(--net-ink);
+  border-right: 0;
+}
+
+/* Ролик, открытый крупно */
+
+.net-theatre {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(10, 10, 10, .9);
+  animation: net-theatre-in .3s ease-out;
+}
+
+@keyframes net-theatre-in { from { opacity: 0; } }
+
+.net-theatre__frame {
+  position: relative;
+  width: min(1100px, 100%, (100vh - 96px) * 16 / 9);
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 7px;
+  background: #000;
+}
+
+.net-theatre__frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.net-theatre__close {
+  position: absolute;
+  top: 14px;
+  right: 18px;
+  padding: 4px 10px;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-size: 30px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.net-card {
+  position: relative;
+  box-sizing: border-box;
+  max-height: min(62vh, 520px);
+  overflow-y: auto;
+  padding: 0 16px 14px;
+  border-radius: 7px;
+  background: #fff;
+  box-shadow: 0 1px 0 rgba(17, 17, 17, .06), 0 10px 30px rgba(17, 17, 17, .10);
+}
+
+.net-card__head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 -16px 10px;
+  padding: 10px 10px 9px 16px;
+  border-bottom: 1px solid var(--net-faint);
+  background: #fff;
+}
+
+.net-card__icon { flex: none; overflow: visible; }
+
+.net-card__kind {
+  flex: 1;
+  font-size: 11px;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.net-card__close {
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--net-grey);
+  cursor: pointer;
+}
+
+.net-card__close:hover { color: var(--net-ink); }
+
+.net-card__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.22;
+}
+
+.net-card__subtitle {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: var(--net-grey);
+}
+
+.net-card__text {
+  margin: 12px 0 0;
+  white-space: pre-line;
+}
+
+.net-card__section {
+  margin: 12px -16px 0;
+  padding: 0 16px;
+  border-top: 1px solid var(--net-faint);
+}
+
+.net-card__section + .net-card__section { margin-top: 0; }
+.net-card__section:last-child { margin-bottom: -6px; }
+
+.net-card__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 0;
+  font-size: 11px;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  list-style: none;
+  cursor: pointer;
+}
+
+.net-card__summary::-webkit-details-marker { display: none; }
+.net-card__summary::after { content: "+"; font-size: 15px; color: var(--net-grey); }
+.net-card__section[open] > .net-card__summary::after { content: "−"; }
+
+.net-card__list {
+  margin: 0;
+  padding: 0 0 8px;
+  list-style: none;
+}
+
+.net-card__list li { margin: 0 0 8px; }
+.net-card__main, .net-card__link { display: block; }
+.net-card__link { color: inherit; text-decoration: underline; text-decoration-color: var(--net-line); text-underline-offset: 3px; }
+.net-card__link:hover { color: var(--net-accent); }
+.net-card__note { display: block; font-size: 12px; color: var(--net-grey); }
+
+/* Узкий экран: время идёт сверху вниз, карточка выезжает снизу. */
+@media (max-width: 760px) {
+  .net__bar { padding: 12px 14px 8px; }
+  .net__stage svg { cursor: default; touch-action: auto; }
+  .net__canvas { overflow-x: hidden; }
+
+  .net-cards {
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: auto;
+  }
+
+  /* на узком экране фото стоит над текстом в той же выезжающей панели */
+  .net-media,
+  .net-media_wide {
+    position: static;
+    width: auto;
+    border-radius: 12px 12px 0 0;
+    box-shadow: 0 -8px 30px rgba(17, 17, 17, .14);
+  }
+
+  .net-media__image { max-height: 26vh; }
+  .net-card { border-radius: 0; max-height: 40vh; }
+  .net-media[hidden] + .net-card { border-radius: 12px 12px 0 0; box-shadow: 0 -8px 30px rgba(17, 17, 17, .14); }
+}
