@@ -1,0 +1,47 @@
+---
+permalink: network/
+eleventyExcludeFromCollections: true
+title: Сеть — прототип
+---
+{#- Прототип отображения «сеть». Не в навигации и закрыт от индексации.
+    Данные: network.11tydata.js и markup.js. Код и стили: /assets/network/. -#}
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{{ title }}</title>
+  <link rel="stylesheet" href="/bundle.css">
+  <link rel="stylesheet" href="/assets/network/network.css">
+</head>
+<body class="net">
+  <header class="net__bar">
+    <h1 class="net__title">Сеть <span class="net__draft">прототип на черновой разметке</span></h1>
+
+    <div class="net__controls">
+      <div class="net-seg" role="group" aria-label="Технологии и продукты">
+        <span class="net-seg__label">Технологии</span>
+        <button class="net-seg__item" type="button" data-tech="threads" aria-pressed="true">нитями</button>
+        <button class="net-seg__item" type="button" data-tech="nodes" aria-pressed="false">точками</button>
+        <button class="net-seg__item" type="button" data-tech="off" aria-pressed="false">скрыть</button>
+      </div>
+      <label class="net-check"><input type="checkbox" data-opt="events" checked> события</label>
+    </div>
+
+    <ul class="net-legend" aria-label="Обозначения">
+      <li><svg width="14" height="14"><circle cx="7" cy="7" r="6" class="net-node__shape_story"/></svg>история</li>
+      <li><svg width="14" height="14"><circle cx="7" cy="7" r="5" class="net-node__shape_person"/></svg>человек, от двух историй</li>
+      <li><svg width="14" height="14"><rect x="2" y="2" width="10" height="10" class="net-node__shape_org"/></svg>команда, организация</li>
+      <li><svg width="14" height="14"><rect x="3.5" y="3.5" width="7" height="7" transform="rotate(45 7 7)" class="net-node__shape_event"/></svg>событие</li>
+      <li><svg width="22" height="14"><path d="M1 7H21" class="net-thread"/></svg>технология, продукт</li>
+      <li><svg width="22" height="14"><path d="M1 7H21" class="net-edge net-edge_unsure"/></svg>связь под вопросом</li>
+    </ul>
+  </header>
+
+  <main class="net__canvas" id="net-canvas"></main>
+
+  <script type="application/json" id="net-data">{{ netJson | safe }}</script>
+  <script src="/assets/network/network.js"></script>
+</body>
+</html>
