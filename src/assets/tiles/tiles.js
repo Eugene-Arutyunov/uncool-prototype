@@ -432,30 +432,25 @@
 
   /* ---------- Миниатюра ----------
      Слева внизу — все плитки квадратиками в том же порядке, что в сетке (по годам, слева направо, сверху вниз).
-     При наведении видно, какие и сколько плиток остались гореть. */
+     При наведении видно, какие плитки остались гореть. */
 
   var MINI_ROW = 16;
   var mini = h("aside", "tiles-mini");
   mini.setAttribute("aria-hidden", "true");
   var miniGrid = h("div", "tiles-mini__grid");
   miniGrid.style.setProperty("--row", MINI_ROW);
-  var miniCount = h("div", "tiles-mini__count");
   nodes.forEach(function (n) {
     n.mini = miniGrid.appendChild(h("span", "tiles-mini__cell"));
   });
   mini.appendChild(miniGrid);
-  mini.appendChild(miniCount);
   document.body.appendChild(mini);
 
-  function updateMini(focus, lit) {
+  function updateMini(focus) {
     mini.classList.toggle("is-dim", !!focus);
     nodes.forEach(function (m) {
       m.mini.classList.toggle("is-on", !!focus && m.el.classList.contains("is-on"));
       m.mini.classList.toggle("is-focus", m === focus);
     });
-    miniCount.textContent = focus
-      ? "горят " + lit + " из " + nodes.length
-      : nodes.length + " " + plural(nodes.length, "плитка", "плитки", "плиток");
   }
 
   /* ---------- Связи: наведение и выбор ---------- */
@@ -469,7 +464,7 @@
       focus.el.classList.add("is-on", "is-focus");
       focus.links.forEach(function (l) { l.node.el.classList.add("is-on"); });
     }
-    updateMini(focus, nodes.filter(function (m) { return m.el.classList.contains("is-on"); }).length);
+    updateMini(focus);
   }
 
   function select(id) {

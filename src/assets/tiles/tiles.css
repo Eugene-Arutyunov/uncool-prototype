@@ -144,11 +144,3 @@
 }
 
 .tiles-mini__cell.is-focus { outline: 1px solid #fff; outline-offset: 1px; }
-
-.tiles-mini__count {
-  margin-top: 8px;
-  font-size: 12px;
-  line-height: 1;
-  color: rgba(255, 255, 255, .7);
-  font-variant-numeric: tabular-nums;
-}
