@@ -27,7 +27,11 @@ for (const key in names) {
   if (size) tiles[key] = { src: "/assets/tiles/" + names[key] + ".jpg", w: size[0], h: size[1] };
 }
 
+/* Истории на странице — только те, что есть в базе «Истории» в Notion, кроме статуса «Под вопросом».
+   Статусы — из экспорта базы (notion-statuses.json), сравнение по названию истории. */
+const { statuses } = require("./notion-statuses.json");
 const net = JSON.parse(network.netJson);
+net.stories = net.stories.filter((s) => statuses[s.title] && statuses[s.title] !== "Под вопросом");
 net.tiles = tiles;
 
 module.exports = {

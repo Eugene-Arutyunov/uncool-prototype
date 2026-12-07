@@ -18,7 +18,7 @@
   var SVG = "http://www.w3.org/2000/svg";
 
   /* технологии — отдельными точками, события показаны */
-  var state = { tech: "nodes", events: true, selected: null, size: "small" };
+  var state = { tech: "nodes", events: true, selected: null };
 
   /* ---------- Из network.js: сеть ---------- */
 
@@ -350,6 +350,9 @@
 
   /* ---------- Плитки ---------- */
 
+  var COLUMNS = 7;
+  var ROWS = 4;
+
   var graph = buildGraph();
   var cards = h("div", "net-cards");
   var mediaCard = h("figure", "net-media");
@@ -361,35 +364,26 @@
   cards.appendChild(card);
   document.body.appendChild(cards);
 
-  function tileOf(n) {
-    var key = (n.type === "person" || n.type === "org" ? "hero" : n.type) + ":" + n.label;
-    return data.tiles[key] || null;
-  }
+  /* только истории, по году */
+  var nodes = graph.nodes
+    .filter(function (n) { return n.type === "story"; })
+    .sort(function (a, b) { return a.year - b.year; });
 
-  /* плитки по году, внутри года — истории первыми */
-  var order = { story: 0, person: 1, org: 1, tech: 2, event: 3 };
-  var nodes = graph.nodes.slice().sort(function (a, b) {
-    return a.year - b.year || order[a.type] - order[b.type];
-  });
+  grid.style.setProperty("--columns", COLUMNS);
+  grid.style.setProperty("--rows", ROWS);
 
   nodes.forEach(function (n) {
-    var t = tileOf(n);
-    var tile = h("button", "tile tile_" + n.type);
+    var t = data.tiles["story:" + n.label];
+    var tile = h("button", "tile");
     tile.type = "button";
-    tile.setAttribute("aria-label", KIND[n.type] + ": " + n.label);
+    tile.setAttribute("aria-label", n.label + ", " + n.year);
     if (t) {
       var img = h("img", "tile__image");
       img.src = t.src;
       img.alt = "";
-      img.loading = "lazy";
-      img.width = t.w;
-      img.height = t.h;
       tile.appendChild(img);
-      n.ratio = t.h / t.w;
     } else {
-      /* картинки нет — пустая плитка с подписью, чтобы точка не пропала */
       tile.classList.add("tile_empty");
-      n.ratio = 0.75;
     }
     tile.appendChild(h("span", "tile__label", n.label));
     tile.addEventListener("mouseenter", function () { light(n); });
@@ -400,91 +394,46 @@
       event.stopPropagation();
       select(state.selected === n.id ? null : n.id);
     });
+    grid.appendChild(tile);
     n.el = tile;
   });
 
-  /* Сетка как у rekall.me (Masonry): колонки одной ширины, без зазоров,
-     каждая следующая плитка встаёт в самую короткую колонку — так порядок по годам читается слева направо. */
-  function columnCount() {
-    var w = window.innerWidth;
-    if (state.size === "small") return w <= 760 ? 4 : 8;
-    return w <= 576 ? 1 : w <= 1400 ? 2 : 3;
-  }
-
-  var columns = 0;
-  function layout() {
-    var count = columnCount();
-    if (count === columns) return;
-    columns = count;
-    grid.textContent = "";
-    grid.style.setProperty("--columns", count);
-    var cols = [], heights = [];
-    for (var i = 0; i < count; i++) {
-      cols.push(grid.appendChild(h("div", "tiles-grid__column")));
-      heights.push(0);
-    }
-    nodes.forEach(function (n) {
-      var k = heights.indexOf(Math.min.apply(null, heights));
-      cols[k].appendChild(n.el);
-      heights[k] += n.ratio;
+  /* истории, связанные с данной: общий герой, событие или технология */
+  function related(n) {
+    var set = {};
+    n.links.forEach(function (l) {
+      l.node.links.forEach(function (l2) {
+        if (l2.node !== n && l2.node.type === "story") set[l2.node.id] = true;
+      });
     });
-  }
-
-  /* ---------- Миниатюра ----------
-     Слева внизу — все плитки квадратиками в том же порядке, что в сетке (по годам, слева направо, сверху вниз).
-     При наведении видно, какие плитки остались гореть. */
-
-  var MINI_ROW = 16;
-  var mini = h("aside", "tiles-mini");
-  mini.setAttribute("aria-hidden", "true");
-  var miniGrid = h("div", "tiles-mini__grid");
-  miniGrid.style.setProperty("--row", MINI_ROW);
-  nodes.forEach(function (n) {
-    n.mini = miniGrid.appendChild(h("span", "tiles-mini__cell"));
-  });
-  mini.appendChild(miniGrid);
-  document.body.appendChild(mini);
-
-  function updateMini(focus) {
-    mini.classList.toggle("is-dim", !!focus);
-    nodes.forEach(function (m) {
-      m.mini.classList.toggle("is-on", !!focus && m.el.classList.contains("is-on"));
-      m.mini.classList.toggle("is-focus", m === focus);
-    });
+    return set;
   }
 
   /* ---------- Связи: наведение и выбор ---------- */
 
-  /* подсвечены сама плитка и всё, что с ней связано напрямую; остальное гаснет */
   function light(n) {
     var focus = n || (state.selected && graph.byId[state.selected]) || null;
     grid.classList.toggle("is-dim", !!focus);
-    nodes.forEach(function (m) { m.el.classList.remove("is-on", "is-focus"); });
-    if (focus) {
-      focus.el.classList.add("is-on", "is-focus");
-      focus.links.forEach(function (l) { l.node.el.classList.add("is-on"); });
-    }
-    updateMini(focus);
+    var on = focus ? related(focus) : {};
+    nodes.forEach(function (m) {
+      m.el.classList.toggle("is-on", !!focus && (m === focus || !!on[m.id]));
+      m.el.classList.toggle("is-focus", m === focus);
+    });
   }
 
   function select(id) {
-    state.selected = id && graph.byId[id] ? id : null;
+    var node = id && graph.byId[id];
+    state.selected = node && node.type === "story" ? id : null;
     history.replaceState(null, "", state.selected ? "#" + encodeURIComponent(state.selected) : location.pathname);
     nodes.forEach(function (m) { m.el.classList.toggle("is-selected", m.id === state.selected); });
     light(null);
-    var node = state.selected && graph.byId[state.selected];
-    if (!node) { cards.hidden = true; return; }
-    showCard(
-      node.type === "story" ? cardStory(node) :
-      node.type === "event" ? cardEvent(node) :
-      node.type === "tech" ? cardTech(node.label, node.count) :
-      cardHero(node)
-    );
+    if (!state.selected) { cards.hidden = true; return; }
+    showCard(cardStory(graph.byId[state.selected]));
   }
 
   /* нажатие мимо плиток и карточки снимает выбор */
   document.addEventListener("click", function (event) {
-    if (cards.contains(event.target) || event.target.closest(".tiles-switch, .net-theatre")) return;
+    if (cards.contains(event.target) || event.target.closest(".net-theatre")) return;
     select(null);
   });
   document.addEventListener("keydown", function (event) {
@@ -492,29 +441,5 @@
     if (event.key === "Escape" && !theatre) select(null);
   }, true);
 
-  /* ---------- Переключатель размера ---------- */
-
-  var buttons = document.querySelectorAll("[data-size]");
-  /* выбор запоминается, только когда человек сам нажал на переключатель */
-  var SIZE_KEY = "tiles-size-v2";
-  function setSize(size, remember) {
-    state.size = size === "large" ? "large" : "small";
-    if (remember) try { localStorage.setItem(SIZE_KEY, state.size); } catch (e) {}
-    document.body.classList.toggle("tiles_small", state.size === "small");
-    buttons.forEach(function (b) { b.setAttribute("aria-pressed", b.dataset.size === state.size ? "true" : "false"); });
-    layout();
-  }
-  buttons.forEach(function (b) { b.addEventListener("click", function () { setSize(b.dataset.size, true); }); });
-
-  var resizeTimer = null;
-  window.addEventListener("resize", function () {
-    clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(layout, 100);
-  });
-
-  var saved = null;
-  try { saved = localStorage.getItem(SIZE_KEY); } catch (e) {}
-  setSize(saved || "small");
-  light(null);
   if (location.hash.length > 1) select(decodeURIComponent(location.hash.slice(1)));
 })();
