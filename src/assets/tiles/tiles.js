@@ -473,11 +473,14 @@
     panelBody.appendChild(texts[node.label] ? fullText(texts[node.label], node) : shortText(node));
     panelBody.scrollTop = 0;
     panel.hidden = false;
+    /* сетка уезжает вправо и сжимается в оставшиеся 40% экрана, подсветка связей остаётся */
+    document.body.classList.add("has-panel");
     requestAnimationFrame(function () { panel.classList.add("is-open"); });
   }
 
   function hidePanel() {
     panel.classList.remove("is-open");
+    document.body.classList.remove("has-panel");
     setTimeout(function () { if (!panel.classList.contains("is-open")) panel.hidden = true; }, 350);
   }
 

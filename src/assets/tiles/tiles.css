@@ -13,6 +13,7 @@ html, body { height: 100%; }
 
 .tiles-grid {
   display: grid;
+  transition: margin-left .35s cubic-bezier(.16, 1, .3, 1);
   grid-template-columns: repeat(var(--columns, 7), minmax(0, 1fr));
   grid-template-rows: repeat(var(--rows, 4), minmax(0, 1fr));
   height: 100vh;
@@ -88,7 +89,7 @@ html, body { height: 100%; }
   bottom: 0;
   left: 0;
   z-index: 5;
-  width: min(720px, 100vw - 48px);
+  width: 60vw;
   background: #f1f0ec;
   color: #3a3a38;
   box-shadow: 0 0 60px rgba(0, 0, 0, .6);
@@ -120,4 +121,13 @@ html, body { height: 100%; }
   height: 100%;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* Панель открыта: сетка занимает оставшиеся 40% экрана, плитки становятся меньше */
+.has-panel .tiles-grid { margin-left: 60vw; }
+
+/* На узком экране панель почти во всю ширину, сетка остаётся под ней */
+@media (max-width: 760px) {
+  .story-panel { width: calc(100vw - 32px); }
+  .has-panel .tiles-grid { margin-left: 0; }
 }

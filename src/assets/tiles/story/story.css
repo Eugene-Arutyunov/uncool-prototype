@@ -21,14 +21,21 @@
   --section: 44px;
 
   display: block;
-  padding: 72px clamp(28px, 7%, 64px) 96px;
+  padding: 72px clamp(28px, 6%, 72px) 96px;
   background: var(--bg);
   color: var(--ink);
   font: var(--size-m)/var(--line-m) var(--sans);
   letter-spacing: .01em;
 }
 
-.story { max-width: 500px; }
+/* текст — узкой колонкой, картинки — на всю ширину панели, крупнее текста */
+.story > *:not(figure):not(.longread__pair) { max-width: 520px; }
+.story > figure { max-width: 100%; }
+/* пара картинок рядом */
+.longread__pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
+.longread__pair figure { margin: 0; }
+/* старые скриншоты программы при увеличении остаются чёткими */
+.story img[src$=".gif"] { image-rendering: pixelated; }
 
 .story > * + * { margin-top: var(--section); }
 
@@ -115,9 +122,9 @@
   height: auto;
   border-radius: 4px;
 }
-.story figcaption { width: 60%; }
+.story figcaption { width: 60%; max-width: 520px; }
 /* высокие картинки не занимают весь экран */
-.story__media img { max-height: 420px; object-fit: cover; object-position: top; }
+.story__media img { max-height: 70vh; object-fit: cover; object-position: top; }
 .story__media { cursor: pointer; }
 
 /* люди: фото в круге слева, имя и роль — одной строкой текста */
