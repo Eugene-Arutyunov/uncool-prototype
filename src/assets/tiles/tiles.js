@@ -332,17 +332,16 @@
   var graph = buildGraph();
 
   /* ---------- Выезжающая панель истории ----------
-     Выезжает слева по нажатию на плитку. Справа вверху — крестик, под ним — миниатюры всех подсвеченных историй
-     (выбранная и связанные с ней), ниже — текст истории.
-     Если для истории есть полный текст (template.story-text), он показывается в shadow DOM со своими стилями лонгрида.
-     Иначе — то же содержимое, что было в карточке на /network/. */
+     Выезжает слева по нажатию на плитку, справа вверху — крестик.
+     Текст свёрстан по принципу карточки apossible.com: узкая колонка, мелкие подписи прописными,
+     метаданные двумя колонками, врезка с пунктиром. Стили — story.css, внутри shadow DOM,
+     чтобы не смешиваться со стилями страницы.
+     Если для истории есть полный текст (template.story-text), показывается он; иначе — данные из базы. */
 
   var panel = h("aside", "story-panel");
   panel.setAttribute("aria-label", "История");
   panel.hidden = true;
-  var panelHead = panel.appendChild(h("div", "story-panel__head"));
-  var thumbs = panelHead.appendChild(h("div", "story-panel__thumbs"));
-  var close = panelHead.appendChild(h("button", "story-panel__close", "×"));
+  var close = panel.appendChild(h("button", "story-panel__close", "×"));
   close.type = "button";
   close.setAttribute("aria-label", "Закрыть");
   close.addEventListener("click", function () { select(null); });
@@ -351,23 +350,12 @@
 
   var texts = {};
   document.querySelectorAll("template.story-text").forEach(function (t) { texts[t.dataset.story] = t; });
+  var styleTemplate = document.getElementById("story-style");
 
-  /* полный текст истории — в shadow DOM, чтобы стили лонгрида не смешивались со стилями страницы */
-  function fullText(template) {
-    var host = h("div", "story-panel__longread");
+  function shadowHost() {
+    var host = h("div", "story-panel__text");
     var root = host.attachShadow({ mode: "open" });
-    root.appendChild(template.content.cloneNode(true));
-    root.querySelectorAll(".longread__spoiler-button").forEach(function (button) {
-      var spoiler = button.closest(".longread__spoiler");
-      var body = root.getElementById(button.getAttribute("aria-controls"));
-      if (!spoiler || !body) return;
-      button.addEventListener("click", function () {
-        var open = button.getAttribute("aria-expanded") !== "true";
-        button.setAttribute("aria-expanded", String(open));
-        spoiler.classList.toggle("longread__spoiler_open", open);
-        body.hidden = !open;
-      });
-    });
+    if (styleTemplate) root.appendChild(styleTemplate.content.cloneNode(true));
     /* ссылки на сноски ведут внутрь панели, а не в адрес страницы */
     root.addEventListener("click", function (event) {
       var a = event.target.closest("a[href^='#']");
@@ -376,39 +364,113 @@
       var target = root.getElementById(decodeURIComponent(a.getAttribute("href").slice(1)));
       if (target) target.scrollIntoView({ behavior: "smooth", block: "center" });
     });
-    return host;
+    return { host: host, root: root };
   }
 
-  /* то же, что в карточке на /network/: картинка или видео, заголовок, описание, герои, материалы */
-  function shortText(node) {
-    var box = h("article", "story-panel__card net-card");
-    var content = cardStory(node);
-    if (content.media) {
-      var media = h("figure", "story-panel__media");
-      media.appendChild(content.media);
-      if (content.media.dataset.video) media.addEventListener("click", function () { openVideo(content.media.dataset.video); });
-      box.appendChild(media);
-    }
-    box.appendChild(content);
-    var head = box.querySelector(".net-card__head");
-    if (head) head.remove();
-    return box;
+  function storyHead(title) {
+    var head = h("header", "story__head");
+    head.appendChild(h("p", "label", "История"));
+    head.appendChild(h("h1", "story__title", title));
+    return head;
   }
 
-  function showPanel(node, lit) {
-    thumbs.textContent = "";
-    lit.forEach(function (m) {
-      var t = data.tiles["story:" + m.label];
-      var b = h("button", "story-panel__thumb" + (m === node ? " is-current" : ""));
-      b.type = "button";
-      b.title = m.label;
-      b.setAttribute("aria-label", m.label);
-      if (t) { var img = h("img"); img.src = t.src; img.alt = ""; b.appendChild(img); }
-      b.addEventListener("click", function () { select(m.id); });
-      thumbs.appendChild(b);
+  /* метаданные: подпись слева, значение справа */
+  function storyMeta(node, withHeroes) {
+    var s = node.story;
+    var rows = [["Год", s.year + (s.approx ? ", примерно" : "")], ["Юнит", s.unit]];
+    if (withHeroes) rows.push(["Герои", s.heroes.map(function (r) { return r.replace(/\?$/, ""); }).join(", ")]);
+    rows.push(["Технологии", s.techs.join(", ")]);
+    var dl = h("dl", "story__meta");
+    rows.forEach(function (row) {
+      if (!row[1]) return;
+      var div = dl.appendChild(h("div"));
+      div.appendChild(h("dt", null, row[0]));
+      div.appendChild(h("dd", null, row[1]));
     });
+    return dl;
+  }
+
+  /* полный текст: лонгрид, переложенный в эту вёрстку */
+  function fullText(template, node) {
+    var shadow = shadowHost();
+    shadow.root.appendChild(template.content.cloneNode(true));
+    var article = shadow.root.querySelector(".longread");
+    article.classList.add("story");
+    var h1 = article.querySelector(".longread__title");
+    var head = storyHead(h1 ? h1.textContent : node.story.title);
+    if (h1) h1.remove();
+    var meta = storyMeta(node, false);
+    var leadText = article.querySelector(".longread__lead");
+    var figure = article.querySelector(":scope > figure");
+    article.prepend(head);
+    head.after(meta);
+    var last = meta;
+    if (leadText) {
+      var lead = h("div", "story__lead");
+      lead.appendChild(leadText);
+      last.after(lead);
+      last = lead;
+    }
+    if (figure) last.after(figure);
+
+    shadow.root.querySelectorAll(".longread__spoiler-button").forEach(function (button) {
+      var spoiler = button.closest(".longread__spoiler");
+      var body = shadow.root.getElementById(button.getAttribute("aria-controls"));
+      if (!spoiler || !body) return;
+      button.addEventListener("click", function () {
+        var open = button.getAttribute("aria-expanded") !== "true";
+        button.setAttribute("aria-expanded", String(open));
+        spoiler.classList.toggle("longread__spoiler_open", open);
+        body.hidden = !open;
+      });
+    });
+    return shadow.host;
+  }
+
+  /* полного текста нет: заголовок, метаданные, картинка или видео, описание и материалы из базы */
+  function shortText(node) {
+    var s = node.story;
+    var shadow = shadowHost();
+    var article = shadow.root.appendChild(h("article", "story"));
+    article.appendChild(storyHead(s.title));
+    article.appendChild(storyMeta(node, true));
+    if (s.video || s.image) {
+      var figure = article.appendChild(h("figure", "story__media"));
+      if (s.video) {
+        var frame = figure.appendChild(h("div", "net-media__video"));
+        var still = frame.appendChild(h("img", "net-media__still"));
+        still.src = "https://img.youtube.com/vi/" + s.video + "/hqdefault.jpg";
+        still.alt = "";
+        frame.appendChild(h("span", "net-media__play"));
+        figure.addEventListener("click", function () { openVideo(s.video); });
+      } else {
+        var img = figure.appendChild(h("img"));
+        img.src = s.image;
+        img.alt = "";
+      }
+    }
+    if (s.about) {
+      var about = article.appendChild(h("section"));
+      about.appendChild(h("h2", null, "О чём история"));
+      about.appendChild(h("p", null, s.about));
+    }
+    if (s.sources.length) {
+      var sources = article.appendChild(h("section", "story__sources"));
+      sources.appendChild(h("h2", null, "Материалы"));
+      var ul = sources.appendChild(h("ul"));
+      s.sources.forEach(function (url) {
+        var a = ul.appendChild(h("li")).appendChild(h("a", null, hostOf(url)));
+        a.href = url;
+        a.target = "_blank";
+        a.rel = "noopener";
+      });
+    }
+    return shadow.host;
+  }
+
+  function showPanel(node) {
     panelBody.textContent = "";
-    panelBody.appendChild(texts[node.label] ? fullText(texts[node.label]) : shortText(node));
+    panelBody.appendChild(texts[node.label] ? fullText(texts[node.label], node) : shortText(node));
     panelBody.scrollTop = 0;
     panel.hidden = false;
     requestAnimationFrame(function () { panel.classList.add("is-open"); });
@@ -483,9 +545,7 @@
     nodes.forEach(function (m) { m.el.classList.toggle("is-selected", m.id === state.selected); });
     light(null);
     if (!state.selected) { hidePanel(); return; }
-    var selected = graph.byId[state.selected];
-    var on = related(selected);
-    showPanel(selected, nodes.filter(function (m) { return m === selected || on[m.id]; }));
+    showPanel(graph.byId[state.selected]);
   }
 
   /* нажатие мимо плиток и карточки снимает выбор */
