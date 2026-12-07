@@ -291,31 +291,7 @@
     return many;
   }
 
-  /* Карточка всплывает в правом нижнем углу окна (место задано в стилях). */
-  function showCard(content) {
-    var media = content.media;
-    card.textContent = "";
-    card.appendChild(content);
-    card.scrollTop = 0;
-    mediaCard.textContent = "";
-    mediaCard.hidden = !media;
-    mediaCard.classList.toggle("net-media_wide", !!media && media.classList.contains("net-media__video"));
-    if (media) mediaCard.appendChild(media);
-    cards.classList.remove("is-media-front");
-    cards.hidden = false;
-  }
-
-  /* Карточка, которая лежит сзади, по первому нажатию выходит вперёд.
-     Видео, уже вышедшее вперёд, по второму нажатию открывается крупно. Фото крупно не открывается. */
-  function onMediaClick() {
-    if (!cards.classList.contains("is-media-front")) { cards.classList.add("is-media-front"); return; }
-    var video = mediaCard.querySelector("[data-video]");
-    if (video) openVideo(video.dataset.video);
-  }
-
-  function onCardClick() {
-    cards.classList.remove("is-media-front");
-  }
+  /* Карточки «у угла окна» из network.js здесь не нужны: история открывается в выезжающей панели. */
 
   var theatre = null;
 
@@ -354,15 +330,94 @@
   var ROWS = 4;
 
   var graph = buildGraph();
-  var cards = h("div", "net-cards");
-  var mediaCard = h("figure", "net-media");
-  var card = h("article", "net-card");
-  cards.hidden = true;
-  mediaCard.addEventListener("click", onMediaClick);
-  card.addEventListener("click", onCardClick);
-  cards.appendChild(mediaCard);
-  cards.appendChild(card);
-  document.body.appendChild(cards);
+
+  /* ---------- Выезжающая панель истории ----------
+     Выезжает слева по нажатию на плитку. Справа вверху — крестик, под ним — миниатюры всех подсвеченных историй
+     (выбранная и связанные с ней), ниже — текст истории.
+     Если для истории есть полный текст (template.story-text), он показывается в shadow DOM со своими стилями лонгрида.
+     Иначе — то же содержимое, что было в карточке на /network/. */
+
+  var panel = h("aside", "story-panel");
+  panel.setAttribute("aria-label", "История");
+  panel.hidden = true;
+  var panelHead = panel.appendChild(h("div", "story-panel__head"));
+  var thumbs = panelHead.appendChild(h("div", "story-panel__thumbs"));
+  var close = panelHead.appendChild(h("button", "story-panel__close", "×"));
+  close.type = "button";
+  close.setAttribute("aria-label", "Закрыть");
+  close.addEventListener("click", function () { select(null); });
+  var panelBody = panel.appendChild(h("div", "story-panel__body"));
+  document.body.appendChild(panel);
+
+  var texts = {};
+  document.querySelectorAll("template.story-text").forEach(function (t) { texts[t.dataset.story] = t; });
+
+  /* полный текст истории — в shadow DOM, чтобы стили лонгрида не смешивались со стилями страницы */
+  function fullText(template) {
+    var host = h("div", "story-panel__longread");
+    var root = host.attachShadow({ mode: "open" });
+    root.appendChild(template.content.cloneNode(true));
+    root.querySelectorAll(".longread__spoiler-button").forEach(function (button) {
+      var spoiler = button.closest(".longread__spoiler");
+      var body = root.getElementById(button.getAttribute("aria-controls"));
+      if (!spoiler || !body) return;
+      button.addEventListener("click", function () {
+        var open = button.getAttribute("aria-expanded") !== "true";
+        button.setAttribute("aria-expanded", String(open));
+        spoiler.classList.toggle("longread__spoiler_open", open);
+        body.hidden = !open;
+      });
+    });
+    /* ссылки на сноски ведут внутрь панели, а не в адрес страницы */
+    root.addEventListener("click", function (event) {
+      var a = event.target.closest("a[href^='#']");
+      if (!a) return;
+      event.preventDefault();
+      var target = root.getElementById(decodeURIComponent(a.getAttribute("href").slice(1)));
+      if (target) target.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+    return host;
+  }
+
+  /* то же, что в карточке на /network/: картинка или видео, заголовок, описание, герои, материалы */
+  function shortText(node) {
+    var box = h("article", "story-panel__card net-card");
+    var content = cardStory(node);
+    if (content.media) {
+      var media = h("figure", "story-panel__media");
+      media.appendChild(content.media);
+      if (content.media.dataset.video) media.addEventListener("click", function () { openVideo(content.media.dataset.video); });
+      box.appendChild(media);
+    }
+    box.appendChild(content);
+    var head = box.querySelector(".net-card__head");
+    if (head) head.remove();
+    return box;
+  }
+
+  function showPanel(node, lit) {
+    thumbs.textContent = "";
+    lit.forEach(function (m) {
+      var t = data.tiles["story:" + m.label];
+      var b = h("button", "story-panel__thumb" + (m === node ? " is-current" : ""));
+      b.type = "button";
+      b.title = m.label;
+      b.setAttribute("aria-label", m.label);
+      if (t) { var img = h("img"); img.src = t.src; img.alt = ""; b.appendChild(img); }
+      b.addEventListener("click", function () { select(m.id); });
+      thumbs.appendChild(b);
+    });
+    panelBody.textContent = "";
+    panelBody.appendChild(texts[node.label] ? fullText(texts[node.label]) : shortText(node));
+    panelBody.scrollTop = 0;
+    panel.hidden = false;
+    requestAnimationFrame(function () { panel.classList.add("is-open"); });
+  }
+
+  function hidePanel() {
+    panel.classList.remove("is-open");
+    setTimeout(function () { if (!panel.classList.contains("is-open")) panel.hidden = true; }, 350);
+  }
 
   /* только истории, по году */
   var nodes = graph.nodes
@@ -427,13 +482,15 @@
     history.replaceState(null, "", state.selected ? "#" + encodeURIComponent(state.selected) : location.pathname);
     nodes.forEach(function (m) { m.el.classList.toggle("is-selected", m.id === state.selected); });
     light(null);
-    if (!state.selected) { cards.hidden = true; return; }
-    showCard(cardStory(graph.byId[state.selected]));
+    if (!state.selected) { hidePanel(); return; }
+    var selected = graph.byId[state.selected];
+    var on = related(selected);
+    showPanel(selected, nodes.filter(function (m) { return m === selected || on[m.id]; }));
   }
 
   /* нажатие мимо плиток и карточки снимает выбор */
   document.addEventListener("click", function (event) {
-    if (cards.contains(event.target) || event.target.closest(".net-theatre")) return;
+    if (panel.contains(event.target) || event.target.closest(".net-theatre")) return;
     select(null);
   });
   document.addEventListener("keydown", function (event) {

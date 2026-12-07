@@ -20,6 +20,12 @@ title: Сеть плитками — прототип
 <body class="net tiles">
   <main class="tiles-grid" id="tiles-grid" aria-label="Истории"></main>
 
+  {#- Полные тексты историй для выезжающей панели. Пока есть только «Библия». -#}
+  <template class="story-text" data-story="Библия">
+    <link rel="stylesheet" href="/assets/tiles/story/longread.css">
+    {% include "tiles/bibliya.njk" %}
+  </template>
+
   <script type="application/json" id="net-data">{{ tilesJson | safe }}</script>
   <script src="/assets/tiles/tiles.js"></script>
 </body>
