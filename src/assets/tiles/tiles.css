@@ -123,11 +123,20 @@ html, body { height: 100%; }
   overscroll-behavior: contain;
 }
 
-/* Панель открыта: сетка занимает оставшиеся 40% экрана, плитки становятся меньше */
-.has-panel .tiles-grid { margin-left: 60vw; }
+/* Панель открыта: сетка занимает оставшиеся 40% экрана и перестраивается в 4 колонки × 7 рядов,
+   чтобы плитки в узкой полосе оставались крупными. Порядок тот же — по годам. */
+.has-panel .tiles-grid {
+  margin-left: 60vw;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+}
 
 /* На узком экране панель почти во всю ширину, сетка остаётся под ней */
 @media (max-width: 760px) {
   .story-panel { width: calc(100vw - 32px); }
-  .has-panel .tiles-grid { margin-left: 0; }
+  .has-panel .tiles-grid {
+    margin-left: 0;
+    grid-template-columns: repeat(var(--columns, 7), minmax(0, 1fr));
+    grid-template-rows: repeat(var(--rows, 4), minmax(0, 1fr));
+  }
 }
