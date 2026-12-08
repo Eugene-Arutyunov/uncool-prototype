@@ -497,15 +497,26 @@
     var tile = h("button", "tile");
     tile.type = "button";
     tile.setAttribute("aria-label", n.label + ", " + n.year);
+    /* «Экран» — сама картинка без чёрного поля вокруг. Он вписывается в клетку, а поле со свечением
+       выходит за его края в промежутки между клетками. Так отступы считаются от края экрана. */
+    var screen = tile.appendChild(h("span", "tile__screen"));
     if (t) {
+      /* поле под свечение — 15% короткой стороны исходного фото, то есть 0.15 / 1.3 короткой стороны плитки */
+      var pad = Math.min(t.w, t.h) * 0.15 / 1.3;
+      var sw = t.w - 2 * pad, sh = t.h - 2 * pad;
+      screen.style.setProperty("--r", (sw / sh).toFixed(4));
       var img = h("img", "tile__image");
       img.src = t.src;
       img.alt = "";
-      tile.appendChild(img);
+      img.style.width = (t.w / sw * 100).toFixed(3) + "%";
+      img.style.height = (t.h / sh * 100).toFixed(3) + "%";
+      img.style.left = (-pad / sw * 100).toFixed(3) + "%";
+      img.style.top = (-pad / sh * 100).toFixed(3) + "%";
+      screen.appendChild(img);
     } else {
       tile.classList.add("tile_empty");
     }
-    tile.appendChild(h("span", "tile__label", n.label));
+    screen.appendChild(h("span", "tile__label", n.label));
     tile.addEventListener("mouseenter", function () { light(n); });
     tile.addEventListener("mouseleave", function () { light(null); });
     tile.addEventListener("focus", function () { light(n); });
@@ -517,6 +528,39 @@
     grid.appendChild(tile);
     n.el = tile;
   });
+
+  /* ---------- Отступы между плитками: два бегунка слева вверху ----------
+     Значения запоминаются в браузере. Отступ — от края одного экрана до края клетки соседнего;
+     экраны разных пропорций вписываются в одинаковые клетки, поэтому у узких картинок промежуток больше. */
+
+  var GAP_KEY = "tiles-gaps";
+  var gaps = { x: 32, y: 32 };
+  try { var savedGaps = JSON.parse(localStorage.getItem(GAP_KEY)); if (savedGaps) gaps = savedGaps; } catch (e) {}
+
+  function applyGaps() {
+    grid.style.setProperty("--gap-x", gaps.x + "px");
+    grid.style.setProperty("--gap-y", gaps.y + "px");
+    ["x", "y"].forEach(function (axis) {
+      var input = document.getElementById("gap-" + axis);
+      if (!input) return;
+      input.value = gaps[axis];
+      var out = document.querySelector("[for='gap-" + axis + "'] output, output[for='gap-" + axis + "']");
+      if (out) out.textContent = gaps[axis];
+    });
+  }
+
+  ["x", "y"].forEach(function (axis) {
+    var input = document.getElementById("gap-" + axis);
+    if (!input) return;
+    input.addEventListener("input", function () {
+      gaps[axis] = Number(input.value);
+      applyGaps();
+      try { localStorage.setItem(GAP_KEY, JSON.stringify(gaps)); } catch (e) {}
+    });
+  });
+  var gapControls = document.querySelector(".gap-controls");
+  if (gapControls) gapControls.addEventListener("click", function (event) { event.stopPropagation(); });
+  applyGaps();
 
   /* истории, связанные с данной: общий герой, событие или технология */
   function related(n) {
