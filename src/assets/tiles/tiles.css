@@ -118,8 +118,15 @@ html, body { height: 100%; }
   width: 60vw;
   background: #f1f0ec;
   color: #3a3a38;
-  box-shadow: 0 0 60px rgba(0, 0, 0, .6);
-  transform: translateX(-100%);
+  /* как у плиток: скругление ≈ 4% короткой стороны плитки на экране и свечение только снаружи —
+     три слоя размытия цвета самой панели, как ореол в glow_screen.py */
+  border-radius: 0 6px 6px 0;
+  box-shadow:
+    0 0 2px rgba(241, 240, 236, .7),
+    0 0 7px rgba(241, 240, 236, .55),
+    0 0 22px rgba(241, 240, 236, .45);
+  /* закрытая панель уезжает за край вместе со свечением */
+  transform: translateX(calc(-100% - 40px));
   transition: transform .35s cubic-bezier(.16, 1, .3, 1);
 }
 
@@ -145,6 +152,7 @@ html, body { height: 100%; }
 
 .story-panel__body {
   height: 100%;
+  border-radius: inherit;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
