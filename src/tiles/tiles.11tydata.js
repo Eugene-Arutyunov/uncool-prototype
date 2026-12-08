@@ -34,6 +34,17 @@ const net = JSON.parse(network.netJson);
 net.stories = net.stories.filter((s) => statuses[s.title] && statuses[s.title] !== "Под вопросом");
 net.tiles = tiles;
 
+/* Персоналии: люди из этих историй, у которых есть фото, — круглые плитки (persons.json) */
+const persons = require("./persons.json");
+const inStories = new Set();
+net.stories.forEach((s) => s.heroes.forEach((ref) => inStories.add(ref.replace(/\?$/, ""))));
+net.persons = Object.keys(persons)
+  .filter((name) => name !== "_" && inStories.has(name) && sizes[persons[name]])
+  .map((name) => {
+    const [w, h] = sizes[persons[name]];
+    return { name, src: "/assets/tiles/" + persons[name] + ".jpg", w, h };
+  });
+
 module.exports = {
   tilesJson: JSON.stringify(net).replace(/</g, "\\u003c"),
 };

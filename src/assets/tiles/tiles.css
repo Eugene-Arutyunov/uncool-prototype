@@ -85,6 +85,13 @@ html, body { height: 100%; }
   pointer-events: none;
 }
 
+/* Персоналии — круглые плитки поменьше, по центру колонки; вокруг остаётся чёрное поле.
+   60% — то же число, что PERSON_WIDTH в tiles.js */
+.tile_person {
+  width: 60%;
+  margin: 0 auto;
+}
+
 .tile_empty .tile__screen { outline: 1px solid rgba(255, 255, 255, .2); }
 .tile_empty .tile__label { bottom: 40%; opacity: .6; }
 
@@ -142,13 +149,18 @@ html, body { height: 100%; }
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: rgba(241, 240, 236, .9);
-  color: #3a3a38;
+  /* крестик — маленький «экран»: тёмный круг светится своим цветом, как плитки */
+  background: #3a3a38;
+  color: #f1f0ec;
+  box-shadow:
+    0 0 1px rgba(58, 58, 56, .7),
+    0 0 4px rgba(58, 58, 56, .55),
+    0 0 12px rgba(58, 58, 56, .45);
   font: 28px/1 "YS Text", sans-serif;
   cursor: pointer;
 }
 
-.story-panel__close:hover { background: #e4e2dc; }
+.story-panel__close:hover { background: #000; }
 
 .story-panel__body {
   height: 100%;

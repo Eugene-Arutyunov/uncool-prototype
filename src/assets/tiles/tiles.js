@@ -333,6 +333,8 @@
   var COLUMNS_PANEL = 4;
   var COLUMNS_NARROW = 3;
   var narrow = window.matchMedia("(max-width: 760px)");
+  /* круглые плитки персоналий — меньше остальных, доля ширины колонки (то же число в tiles.css) */
+  var PERSON_WIDTH = 0.6;
 
   var graph = buildGraph();
 
@@ -418,6 +420,8 @@
     }
     if (figure) last.after(figure);
 
+    linkNotes(shadow.root);
+
     shadow.root.querySelectorAll(".longread__spoiler-button").forEach(function (button) {
       var spoiler = button.closest(".longread__spoiler");
       var body = shadow.root.getElementById(button.getAttribute("aria-controls"));
@@ -430,6 +434,34 @@
       });
     });
     return shadow.host;
+  }
+
+  /* Заметки на полях со ссылками на другие истории («Морфология и поиск»): ищем историю по названию,
+     при наведении подсвечиваем её плитку и связанные с ней, по нажатию открываем её.
+     Если такой истории на сетке нет, ссылка остаётся простым текстом. */
+  function storyByText(text) {
+    var t = text.replace(/[«»„“"]/g, "").trim().toLowerCase();
+    return stories.filter(function (s) {
+      return s.label.toLowerCase() === t || s.story.title.toLowerCase().indexOf(t) >= 0;
+    })[0] || null;
+  }
+  function linkNotes(root) {
+    root.querySelectorAll(".longread__note a:not([href])").forEach(function (a) {
+      var target = storyByText(a.textContent);
+      if (!target) { a.classList.add("story-link_none"); return; }
+      a.classList.add("story-link");
+      a.href = "#" + encodeURIComponent(target.id);
+      a.addEventListener("mouseenter", function () {
+        light(target);
+        target.el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+      a.addEventListener("mouseleave", function () { light(null); });
+      a.addEventListener("click", function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        select(target.id);
+      });
+    });
   }
 
   /* полного текста нет: заголовок, метаданные, картинка или видео, описание и материалы из базы */
@@ -491,16 +523,31 @@
     setTimeout(function () { if (!panel.classList.contains("is-open")) panel.hidden = true; }, 350);
   }
 
-  /* только истории, по году */
-  var nodes = graph.nodes
-    .filter(function (n) { return n.type === "story"; })
-    .sort(function (a, b) { return a.year - b.year; });
+  /* истории и персоналии вперемешку, по году; у человека год — средний по его историям */
+  var stories = graph.nodes.filter(function (n) { return n.type === "story"; });
+  var byId = {};
+  stories.forEach(function (n) { byId[n.id] = n; });
+  var persons = data.persons.map(function (p) {
+    var mine = stories.filter(function (s) {
+      return s.story.heroes.some(function (ref) { return ref.replace(/\?$/, "") === p.name; });
+    });
+    var n = {
+      id: "p:" + p.name, type: "person", label: p.name, tile: p,
+      stories: mine, year: mean(mine.map(function (s) { return s.year; })),
+    };
+    byId[n.id] = n;
+    return n;
+  });
+  stories.forEach(function (s) {
+    s.persons = persons.filter(function (p) { return p.stories.indexOf(s) >= 0; });
+  });
+  var nodes = stories.concat(persons).sort(function (a, b) { return a.year - b.year; });
 
   nodes.forEach(function (n) {
-    var t = data.tiles["story:" + n.label];
-    var tile = h("button", "tile");
+    var t = n.type === "person" ? n.tile : data.tiles["story:" + n.label];
+    var tile = h("button", n.type === "person" ? "tile tile_person" : "tile");
     tile.type = "button";
-    tile.setAttribute("aria-label", n.label + ", " + n.year);
+    tile.setAttribute("aria-label", n.type === "person" ? n.label : n.label + ", " + n.year);
     /* «экран» — сама картинка без чёрного поля вокруг; поле со свечением выходит за его края
        и ложится на промежутки и соседние плитки (смешивание screen в tiles.css) */
     var screen = tile.appendChild(h("span", "tile__screen"));
@@ -549,27 +596,34 @@
     nodes.forEach(function (n) {
       var k = heights.indexOf(Math.min.apply(null, heights));
       cols[k].appendChild(n.el);
-      heights[k] += 1 / n.ratio;
+      heights[k] += (n.type === "person" ? PERSON_WIDTH : 1) / n.ratio;
     });
   }
   layout();
   narrow.addEventListener("change", layout);
 
-  /* истории, связанные с данной: общий герой, событие или технология */
+  /* Что связано с плиткой.
+     История: истории с общим героем, событием или технологией и люди из этой истории.
+     Человек: его истории. */
   function related(n) {
     var set = {};
+    if (n.type === "person") {
+      n.stories.forEach(function (s) { set[s.id] = true; });
+      return set;
+    }
     n.links.forEach(function (l) {
       l.node.links.forEach(function (l2) {
         if (l2.node !== n && l2.node.type === "story") set[l2.node.id] = true;
       });
     });
+    n.persons.forEach(function (p) { set[p.id] = true; });
     return set;
   }
 
   /* ---------- Связи: наведение и выбор ---------- */
 
   function light(n) {
-    var focus = n || (state.selected && graph.byId[state.selected]) || null;
+    var focus = n || (state.selected && byId[state.selected]) || null;
     grid.classList.toggle("is-dim", !!focus);
     var on = focus ? related(focus) : {};
     nodes.forEach(function (m) {
@@ -579,13 +633,14 @@
   }
 
   function select(id) {
-    var node = id && graph.byId[id];
-    state.selected = node && node.type === "story" ? id : null;
+    var node = id && byId[id];
+    state.selected = node ? id : null;
     history.replaceState(null, "", state.selected ? "#" + encodeURIComponent(state.selected) : location.pathname);
     nodes.forEach(function (m) { m.el.classList.toggle("is-selected", m.id === state.selected); });
     light(null);
-    if (!state.selected) { hidePanel(); return; }
-    showPanel(graph.byId[state.selected]);
+    /* у человека своей панели нет: его истории просто остаются подсвеченными */
+    if (!node || node.type === "person") { hidePanel(); return; }
+    showPanel(node);
   }
 
   /* нажатие мимо плиток и карточки снимает выбор */

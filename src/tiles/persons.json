@@ -1,0 +1,15 @@
+{
+  "_": "Персоналии на сетке /tiles/: имя героя (как в markup.js) → круглый портрет src/assets/tiles/<файл>.jpg. Только люди, у которых есть фото: портреты из src/assets/network/heroes/ и фото из src/tiles/raw/, обрезанные до квадрата и обработанные glow_screen.py --radius 0.5.",
+  "Аркадий Волож": "p-volozh",
+  "Илья Сегалович": "p-segalovich",
+  "Евгения Завалишина": "p-zavalishina",
+  "Елена Бунина": "p-bunina",
+  "Елена Колмановская": "p-kolmanovskaya",
+  "Евгений Ломизе": "p-lomize",
+  "Артём Фокин": "p-fokin",
+  "Максим Фирсов": "p-firsov",
+  "Илья Красильщик": "p-krasilshchik",
+  "Артемий Лебедев": "p-lebedev",
+  "Тигран Худавердян": "p-khudaverdyan",
+  "Даниил Шулейко": "p-shuleyko"
+}
