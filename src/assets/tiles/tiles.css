@@ -65,27 +65,28 @@ html, body { height: 100%; }
   pointer-events: none;
 }
 
-/* Подпись — внизу экрана; видна при наведении и у выбранной плитки */
+/* Подпись — узкая чёрная плашка внизу экрана; видна при наведении и у выбранной плитки */
 .tile__label {
   position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
+  bottom: 6px;
+  left: 50%;
+  max-width: calc(100% - 12px);
+  box-sizing: border-box;
   overflow: hidden;
-  padding: 16px 8px 6px;
-  background: linear-gradient(transparent, rgba(0, 0, 0, .7));
+  padding: 2px 6px;
+  background: #000;
   font-size: 12px;
   line-height: 1.25;
-  text-align: center;
   white-space: nowrap;
   text-overflow: ellipsis;
+  transform: translateX(-50%);
   opacity: 0;
   transition: opacity .15s ease;
   pointer-events: none;
 }
 
 .tile_empty .tile__screen { outline: 1px solid rgba(255, 255, 255, .2); }
-.tile_empty .tile__label { bottom: 40%; background: none; opacity: .6; white-space: normal; }
+.tile_empty .tile__label { bottom: 40%; opacity: .6; }
 
 .tile.is-focus .tile__label,
 .tile.is-selected .tile__label,
