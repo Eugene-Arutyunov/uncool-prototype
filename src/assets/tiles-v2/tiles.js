@@ -609,11 +609,27 @@
     titleWord.textContent = " " + plural(n, "история", "истории", "историй") + " Яндекса";
   }
   setCount();
-  /* описание пока закрыто тёмно-серой плашкой «описание»; текст под ней задаёт размер плашки */
-  var text = introBox.appendChild(h("p", "tiles-intro__text"));
-  text.appendChild(h("span", "tiles-intro__text-body",
+  /* описание свёрнуто под надписью «что это?» с уголком; нажатие на надпись или на сам текст
+     разворачивает и сворачивает его, уголок поворачивается вниз */
+  var more = introBox.appendChild(h("button", "tiles-intro__more", "что это?"));
+  more.type = "button";
+  more.setAttribute("aria-expanded", "false");
+  more.appendChild(h("span", "tiles-intro__chevron")).setAttribute("aria-hidden", "true");
+  var text = introBox.appendChild(h("p", "tiles-intro__text",
     "Здесь будет короткое описание проекта и его механики. Открывайте карточки, знакомьтесь с историей"));
-  text.appendChild(h("span", "tiles-intro__cover", "описание"));
+  text.id = "tiles-intro-text";
+  text.hidden = true;
+  more.setAttribute("aria-controls", text.id);
+  function toggleText(event) {
+    event.stopPropagation();
+    var open = text.hidden;
+    text.hidden = !open;
+    more.setAttribute("aria-expanded", String(open));
+    /* вступление может стать выше — сетка перестраивается вокруг него */
+    layout(true);
+  }
+  more.addEventListener("click", toggleText);
+  text.addEventListener("click", toggleText);
   var bar = introBox.appendChild(h("div", "tiles-intro__progress"));
   bar.setAttribute("role", "progressbar");
   bar.setAttribute("aria-label", "Открыто карточек");
