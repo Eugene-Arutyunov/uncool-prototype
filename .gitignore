@@ -2,3 +2,7 @@ node_modules
 _site
 .DS_Store
 *.local.json
+src/tiles/raw/
+
+# Шрифты YS (фирменные Яндекса) — только локально, в публичный репозиторий не кладём
+src/assets/tiles/fonts/

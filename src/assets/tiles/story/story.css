@@ -1,0 +1,244 @@
+/* Текст истории в выезжающей панели. Подключается внутри shadow DOM.
+   Вёрстка по принципу карточки apossible.com/references/…:
+   узкая колонка с широким полем, мелкие подписи прописными с разрядкой,
+   метаданные двумя колонками, врезка с пунктиром слева, подписи к картинкам мелким кеглем с тире.
+   Тексты — YS Text, заголовки — YS Display Medium.
+   Контраст мягкий: тёплый светло-серый фон, тёмно-серый текст. */
+
+:host {
+  --bg: #f1f0ec;
+  --ink: #3a3a38;
+  --muted: #8d8c86;
+  --rule: #cfcdc6;
+  --sans: "YS Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --display: "YS Display", "YS Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --size-s: 12px;
+  --line-s: 17px;
+  --size-m: 16px;
+  --line-m: 23px;
+  --size-l: 25px;
+  --line-l: 30px;
+  --gap: 15px;
+  --section: 44px;
+
+  display: block;
+  container: story / inline-size;
+  padding: 72px clamp(28px, 6%, 72px) 96px;
+  background: var(--bg);
+  color: var(--ink);
+  font: var(--size-m)/var(--line-m) var(--sans);
+  letter-spacing: .01em;
+}
+
+/* текст — узкой колонкой, картинки — на всю ширину панели, крупнее текста */
+.story > *:not(figure):not(.longread__pair):not(.longread__with-note) { max-width: 520px; }
+.story > figure { max-width: 100%; }
+/* пара картинок рядом */
+.longread__pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
+.longread__pair figure { margin: 0; }
+/* старые скриншоты программы при увеличении остаются чёткими */
+.story img[src$=".gif"] { image-rendering: pixelated; }
+
+.story > * + * { margin-top: var(--section); }
+
+/* мелкая подпись: над заголовком, у метаданных, у разделов */
+.label,
+.story h2,
+.story__meta dt,
+.story__sources-title {
+  margin: 0 0 var(--gap);
+  font: var(--size-s)/var(--line-s) var(--sans);
+  letter-spacing: .075em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+
+.story__head .label { color: var(--muted); }
+
+.story__title {
+  margin: 0;
+  font: 400 var(--size-l)/var(--line-l) var(--sans);
+  letter-spacing: 0;
+}
+
+/* метаданные: подпись слева, значение справа */
+.story > .story__meta { margin-top: 28px; }
+.story__meta div {
+  display: flex;
+  gap: var(--gap);
+  padding: 3px 0;
+}
+.story__meta dt {
+  flex: 0 0 120px;
+  margin: 0;
+  padding-top: 3px;
+  color: var(--muted);
+}
+.story__meta dd { flex: 1; margin: 0; }
+
+/* врезка с пунктиром слева — для подводки и цитат */
+.story__lead,
+.story blockquote {
+  margin-left: 0;
+  margin-right: 0;
+  padding: 4px 0 4px var(--gap);
+  border-left: 1px dashed var(--ink);
+}
+.story__lead p { margin: 0; }
+
+.story p { margin: 0 0 var(--gap); }
+.story p:last-child { margin-bottom: 0; }
+
+/* разделы: заголовок h2 — мелкая подпись, h3 — строка обычного размера, но плотнее */
+.story h2 { margin-top: calc(var(--section) + 8px); }
+.story h2 + * { margin-top: 0; }
+.story h3 {
+  margin: calc(var(--section) * .7) 0 var(--gap);
+  font: 500 var(--size-m)/var(--line-m) var(--sans);
+}
+.story h3 + * { margin-top: 0; }
+
+/* все заголовки — YS Display Medium (шрифты подключены в fonts.css на уровне страницы) */
+.story__title,
+.story h2,
+.story h3 {
+  font-family: var(--display);
+  font-weight: 500;
+}
+.story > :is(p, ul, ol, div, blockquote, figure) + :is(p, ul, ol, div) { margin-top: 0; }
+
+.story ul, .story ol { margin: 0 0 var(--gap); padding-left: 1.1em; }
+.story li { margin: 0 0 6px; }
+
+/* цитата: врезка, подпись автора мелким кеглем с тире */
+.story blockquote p { margin: 0; }
+.story blockquote footer,
+.story figcaption {
+  margin-top: 8px;
+  font: var(--size-s)/var(--line-s) var(--sans);
+  letter-spacing: 0;
+  color: var(--muted);
+}
+.story blockquote footer::before,
+.story figcaption::before { content: "— "; }
+.story blockquote footer img { display: none; }
+
+/* картинки — на ширину колонки, со скруглением, подпись в половину ширины */
+.story figure { margin-left: 0; margin-right: 0; }
+.story figure img,
+.story__media img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 4px;
+}
+.story figcaption { width: 60%; max-width: 520px; }
+/* высокие картинки не занимают весь экран */
+.story__media img { max-height: 70vh; object-fit: cover; object-position: top; }
+.story__media { cursor: pointer; }
+
+/* люди: фото в круге слева, имя и роль — одной строкой текста */
+.longread__people-list p {
+  position: relative;
+  min-height: 36px;
+  padding-left: 52px;
+}
+.longread__people-photo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  filter: grayscale(1);
+  opacity: .9;
+}
+.story strong { font-weight: 500; }
+
+/* сноски на поле — здесь просто мелкие ссылки под абзацем */
+/* абзац со ссылками на другие истории: текст в своей колонке, ссылки — узкой колонкой справа */
+.longread__with-note {
+  display: grid;
+  grid-template-columns: minmax(0, 520px) 160px;
+  column-gap: 40px;
+  align-items: start;
+}
+.longread__note {
+  margin: 0;
+  padding-top: 4px;
+  font: var(--size-s)/var(--line-s) var(--sans);
+  color: var(--muted);
+}
+.longread__note p { margin: 0 0 8px; }
+.story .longread__note a { color: inherit; text-decoration: none; }
+/* ссылка на историю с сетки: наведение подсвечивает её плитку, нажатие открывает */
+.story .longread__note a.story-link {
+  color: var(--ink);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.story .longread__note a.story-link:hover { text-decoration-style: solid; }
+/* панель узкая — заметки снова под абзацем */
+@container story (max-width: 700px) {
+  .longread__with-note { grid-template-columns: minmax(0, 1fr); }
+  .longread__note { padding-top: 0; margin-bottom: var(--gap); }
+}
+
+/* раскрывашка */
+.longread__spoiler { margin-bottom: var(--gap); }
+.longread__spoiler-button {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: var(--size-s)/var(--line-s) var(--sans);
+  letter-spacing: .075em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.longread__spoiler-button svg { transition: transform .2s; }
+.longread__spoiler-button[aria-expanded="true"] svg { transform: rotate(180deg); }
+.longread__spoiler-body {
+  margin-top: var(--gap);
+  padding-left: var(--gap);
+  border-left: 1px dashed var(--rule);
+  color: var(--muted);
+}
+
+/* ссылки — подчёркивание светлое, темнеет при наведении */
+.story a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--rule);
+  text-decoration-thickness: 1px;
+  text-underline-offset: .2em;
+}
+.story a:hover { text-decoration-color: var(--ink); }
+.story sup { font-size: 10px; line-height: 0; }
+.story sup a { text-decoration: none; color: var(--muted); }
+
+/* источники и сноски — мелким кеглем */
+.longread__sources,
+.longread__footnotes,
+.story__sources ul {
+  font: var(--size-s)/var(--line-s) var(--sans);
+  letter-spacing: 0;
+  color: var(--muted);
+}
+.longread__sources { padding-top: var(--gap); border-top: 1px solid var(--rule); }
+
+/* видео: кадр с кнопкой */
+.net-media__video { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 4px; background: #000; }
+.net-media__still { display: block; width: 100%; height: 100%; object-fit: cover; }
+.net-media__play { position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(255, 255, 255, .92); }
+
+@media (max-width: 600px) {
+  :host { padding: 64px 20px 64px; }
+  .story__meta div { flex-direction: column; gap: 0; }
+  .story__meta dt { flex: none; }
+  .story figcaption { width: auto; }
+}
