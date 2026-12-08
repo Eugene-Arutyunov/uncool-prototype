@@ -190,7 +190,8 @@ html, body { height: 100%; }
   justify-content: center;
   box-sizing: border-box;
   width: calc(var(--span) * 100% + (var(--span) - 1) * var(--gap));
-  padding: 0 24px;
+  /* отступы: сверху — от края экрана, снизу — от сетки картинок */
+  padding: 48px 24px 40px;
   color: #fff;
   text-align: center;
   /* кегль заголовка — от ширины вступления: при открытой панели оно уже */

@@ -642,6 +642,7 @@
       }
     });
     title.style.textShadow = shadows.join(", ") || "none";
+    layout(true);
   }
   function slider(label, min, max, step, value, format, onInput) {
     var row = h("label", "tiles-tune__row");
@@ -716,7 +717,17 @@
     var key = [narrow.matches, panelOpen, width, height].join();
     if (key === stateNow && force !== true) return;
     stateNow = key;
-    var introHeight = window.innerHeight * INTRO_HEIGHT;
+    /* вступление — 2/5 экрана, но не меньше, чем нужно тексту с отступами сверху и снизу:
+       если крупный заголовок не помещается, раскладка пересчитывается под нужную высоту */
+    var introHeight = build(window.innerHeight * INTRO_HEIGHT);
+    if (introHeight) build(introHeight);
+  }
+
+  function build(introHeight) {
+    var panelOpen = document.body.classList.contains("has-panel");
+    var gap = parseFloat(getComputedStyle(grid).columnGap) || 0;
+    var width = document.documentElement.clientWidth * (panelOpen && !narrow.matches ? 0.4 : 1);
+    var height = grid.clientHeight;
     var best;
     if (narrow.matches) {
       best = plan(COLUMNS_NARROW, (width - gap * (COLUMNS_NARROW + 1)) / COLUMNS_NARROW, introHeight, gap);
@@ -741,6 +752,9 @@
       cols[j].appendChild(j === best.start ? intro : h("div", "tiles-intro__place")).style.height = introHeight + "px";
     }
     nodes.forEach(function (n, idx) { cols[best.placed[idx]].appendChild(n.el); });
+    var style = getComputedStyle(intro);
+    var needed = Math.ceil(introBox.offsetHeight + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom));
+    return needed > introHeight ? needed : 0;
   }
   layout();
   narrow.addEventListener("change", layout);
