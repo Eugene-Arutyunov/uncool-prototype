@@ -201,6 +201,16 @@ html, body { height: 100%; }
 /* сетка подогнана под экран: колонки фиксированной ширины, по центру */
 .tiles-grid.is-fitted { justify-content: center; overflow: hidden; }
 
+/* открыта история: наверху над плитками — только прогресс-бар (10 px + отступы по 8 и 12 px) */
+.tiles-grid { position: relative; }
+.tiles-grid.is-compact { padding-top: 30px; }
+.tiles-grid.is-compact > .tiles-intro__progress {
+  position: absolute;
+  top: var(--gap);
+  left: 50%;
+  transform: translateX(-50%);
+}
+
 .tiles-intro__box {
   width: 100%;
   max-width: 520px;
