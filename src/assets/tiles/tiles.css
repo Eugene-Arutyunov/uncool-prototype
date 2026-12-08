@@ -151,18 +151,13 @@ html, body { height: 100%; }
   padding: 0;
   border: 0;
   border-radius: 50%;
-  /* крестик — маленький «экран»: тёмный круг светится своим цветом, как плитки */
-  background: #3a3a38;
-  color: #f1f0ec;
-  box-shadow:
-    0 0 1px rgba(58, 58, 56, .7),
-    0 0 4px rgba(58, 58, 56, .55),
-    0 0 12px rgba(58, 58, 56, .45);
+  background: rgba(241, 240, 236, .9);
+  color: #3a3a38;
   font: 28px/1 "YS Text", sans-serif;
   cursor: pointer;
 }
 
-.story-panel__close:hover { background: #000; }
+.story-panel__close:hover { background: #e4e2dc; }
 
 .story-panel__body {
   height: 100%;
