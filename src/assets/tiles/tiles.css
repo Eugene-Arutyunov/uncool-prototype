@@ -6,6 +6,7 @@
 html, body { height: 100%; }
 
 .tiles {
+  font-family: "YS Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
   background: #000;
   color: #fff;
   overflow: hidden;
@@ -111,7 +112,7 @@ html, body { height: 100%; }
   border-radius: 50%;
   background: rgba(241, 240, 236, .9);
   color: #3a3a38;
-  font: 28px/1 sans-serif;
+  font: 28px/1 "YS Text", sans-serif;
   cursor: pointer;
 }
 

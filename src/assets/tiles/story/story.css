@@ -1,7 +1,8 @@
 /* Текст истории в выезжающей панели. Подключается внутри shadow DOM.
    Вёрстка по принципу карточки apossible.com/references/…:
    узкая колонка с широким полем, мелкие подписи прописными с разрядкой,
-   метаданные двумя колонками, врезка с пунктиром слева, подписи к картинкам моноширинным с тире.
+   метаданные двумя колонками, врезка с пунктиром слева, подписи к картинкам мелким кеглем с тире.
+   Тексты — YS Text, заголовки — YS Display Medium.
    Контраст мягкий: тёплый светло-серый фон, тёмно-серый текст. */
 
 :host {
@@ -9,8 +10,8 @@
   --ink: #3a3a38;
   --muted: #8d8c86;
   --rule: #cfcdc6;
-  --sans: "Helvetica Neue", Helvetica, Arial, sans-serif;
-  --mono: "IBM Plex Mono", "Courier New", monospace;
+  --sans: "YS Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --display: "YS Display", "YS Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
   --size-s: 12px;
   --line-s: 17px;
   --size-m: 16px;
@@ -95,17 +96,25 @@
   font: 500 var(--size-m)/var(--line-m) var(--sans);
 }
 .story h3 + * { margin-top: 0; }
+
+/* все заголовки — YS Display Medium (шрифты подключены в fonts.css на уровне страницы) */
+.story__title,
+.story h2,
+.story h3 {
+  font-family: var(--display);
+  font-weight: 500;
+}
 .story > :is(p, ul, ol, div, blockquote, figure) + :is(p, ul, ol, div) { margin-top: 0; }
 
 .story ul, .story ol { margin: 0 0 var(--gap); padding-left: 1.1em; }
 .story li { margin: 0 0 6px; }
 
-/* цитата: врезка, подпись автора моноширинным с тире */
+/* цитата: врезка, подпись автора мелким кеглем с тире */
 .story blockquote p { margin: 0; }
 .story blockquote footer,
 .story figcaption {
   margin-top: 8px;
-  font: var(--size-s)/var(--line-s) var(--mono);
+  font: var(--size-s)/var(--line-s) var(--sans);
   letter-spacing: 0;
   color: var(--muted);
 }
@@ -148,7 +157,7 @@
 /* сноски на поле — здесь просто мелкие ссылки под абзацем */
 .longread__note {
   margin: -6px 0 var(--gap);
-  font: var(--size-s)/var(--line-s) var(--mono);
+  font: var(--size-s)/var(--line-s) var(--sans);
   color: var(--muted);
 }
 .longread__note p { margin: 0; }
@@ -190,11 +199,11 @@
 .story sup { font-size: 10px; line-height: 0; }
 .story sup a { text-decoration: none; color: var(--muted); }
 
-/* источники и сноски — мелко, моноширинным */
+/* источники и сноски — мелким кеглем */
 .longread__sources,
 .longread__footnotes,
 .story__sources ul {
-  font: var(--size-s)/var(--line-s) var(--mono);
+  font: var(--size-s)/var(--line-s) var(--sans);
   letter-spacing: 0;
   color: var(--muted);
 }

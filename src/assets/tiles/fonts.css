@@ -1,0 +1,21 @@
+/* Шрифты страницы /tiles/: тексты — YS Text, заголовки — YS Display Medium.
+   Подключены на уровне документа, поэтому работают и внутри shadow DOM панели с историей.
+   Сначала берётся шрифт, установленный в системе (local), иначе — файл из assets/tiles/fonts/. */
+@font-face { font-family: "YS Display"; font-weight: 500; font-style: normal; font-display: swap;
+  src: local("YS Display Medium"), local("YSDisplay-Medium"), url("fonts/YSDisplay-Medium.ttf") format("truetype"); }
+@font-face { font-family: "YS Text"; font-weight: 300; font-style: normal; font-display: swap;
+  src: local("YS Text Light"), local("YSText-Light"), url("fonts/YSText-Light.ttf") format("truetype"); }
+@font-face { font-family: "YS Text"; font-weight: 300; font-style: italic; font-display: swap;
+  src: local("YS Text Light Italic"), local("YSText-LightItalic"), url("fonts/YSText-LightItalic.ttf") format("truetype"); }
+@font-face { font-family: "YS Text"; font-weight: 400; font-style: normal; font-display: swap;
+  src: local("YS Text Regular"), local("YSText-Regular"), url("fonts/YSText-Regular.ttf") format("truetype"); }
+@font-face { font-family: "YS Text"; font-weight: 400; font-style: italic; font-display: swap;
+  src: local("YS Text Regular Italic"), local("YSText-RegularItalic"), url("fonts/YSText-RegularItalic.ttf") format("truetype"); }
+@font-face { font-family: "YS Text"; font-weight: 500; font-style: normal; font-display: swap;
+  src: local("YS Text Medium"), local("YSText-Medium"), url("fonts/YSText-Medium.ttf") format("truetype"); }
+@font-face { font-family: "YS Text"; font-weight: 500; font-style: italic; font-display: swap;
+  src: local("YS Text Medium Italic"), local("YSText-MediumItalic"), url("fonts/YSText-MediumItalic.ttf") format("truetype"); }
+@font-face { font-family: "YS Text"; font-weight: 700; font-style: normal; font-display: swap;
+  src: local("YS Text Bold"), local("YSText-Bold"), url("fonts/YSText-Bold.ttf") format("truetype"); }
+@font-face { font-family: "YS Text"; font-weight: 700; font-style: italic; font-display: swap;
+  src: local("YS Text Bold Italic"), local("YSText-BoldItalic"), url("fonts/YSText-BoldItalic.ttf") format("truetype"); }
