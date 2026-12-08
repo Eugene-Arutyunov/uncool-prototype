@@ -610,7 +610,8 @@
   }
   setCount();
   /* описание свёрнуто под надписью «что это?» с уголком; нажатие на надпись или на сам текст
-     разворачивает и сворачивает его, уголок поворачивается вниз */
+     разворачивает и сворачивает его, уголок поворачивается вниз.
+     Место под текст занято всегда (свёрнутый текст просто невидим), поэтому ни заголовок, ни сетка не двигаются */
   var more = introBox.appendChild(h("button", "tiles-intro__more", "что это?"));
   more.type = "button";
   more.setAttribute("aria-expanded", "false");
@@ -618,15 +619,14 @@
   var text = introBox.appendChild(h("p", "tiles-intro__text",
     "Здесь будет короткое описание проекта и его механики. Открывайте карточки, знакомьтесь с историей"));
   text.id = "tiles-intro-text";
-  text.hidden = true;
+  text.setAttribute("aria-hidden", "true");
+  text.classList.add("is-closed");
   more.setAttribute("aria-controls", text.id);
   function toggleText(event) {
     event.stopPropagation();
-    var open = text.hidden;
-    text.hidden = !open;
+    var open = text.classList.toggle("is-closed") === false;
     more.setAttribute("aria-expanded", String(open));
-    /* вступление может стать выше — сетка перестраивается вокруг него */
-    layout(true);
+    text.setAttribute("aria-hidden", String(!open));
   }
   more.addEventListener("click", toggleText);
   text.addEventListener("click", toggleText);

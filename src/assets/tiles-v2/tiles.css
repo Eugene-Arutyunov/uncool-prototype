@@ -247,12 +247,16 @@ html, body { height: 100%; }
 
 .tiles-intro__more[aria-expanded="true"] .tiles-intro__chevron { transform: translateY(-2px) rotate(135deg); }
 
+/* описание — тем же кеглем, что «что это?»; свёрнутое невидимо, но место за ним остаётся */
 .tiles-intro__text {
-  margin: -12px 0 24px;
-  font: 400 16px/1.4 "YS Text", "Helvetica Neue", Arial, sans-serif;
+  margin: -16px 0 24px;
+  font: 400 12px/1.4 "YS Text", "Helvetica Neue", Arial, sans-serif;
   opacity: .85;
   cursor: pointer;
+  transition: opacity .2s ease, visibility .2s;
 }
+
+.tiles-intro__text.is-closed { opacity: 0; visibility: hidden; }
 
 /* скругление — как у плиток (≈ 4% короткой стороны экрана плитки, то же значение, что у панели истории) */
 .tiles-intro__progress {
