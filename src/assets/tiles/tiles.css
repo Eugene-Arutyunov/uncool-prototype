@@ -85,12 +85,14 @@ html, body { height: 100%; }
   pointer-events: none;
 }
 
-/* Персоналии — круглые плитки поменьше, по центру колонки; вокруг остаётся чёрное поле.
+/* Персоналии — круглые плитки поменьше, по левому краю колонки; справа остаётся чёрное поле.
    60% — то же число, что PERSON_WIDTH в tiles.js */
 .tile_person {
   width: 60%;
-  margin: 0 auto;
+  margin: 0;
 }
+/* имя целиком, даже если оно шире кружка */
+.tile_person .tile__label { max-width: none; z-index: 1; }
 
 .tile_empty .tile__screen { outline: 1px solid rgba(255, 255, 255, .2); }
 .tile_empty .tile__label { bottom: 40%; opacity: .6; }

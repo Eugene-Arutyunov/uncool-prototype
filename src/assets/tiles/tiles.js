@@ -436,9 +436,18 @@
     return shadow.host;
   }
 
-  /* Заметки на полях со ссылками на другие истории («Морфология и поиск»): ищем историю по названию,
-     при наведении подсвечиваем её плитку и связанные с ней, по нажатию открываем её.
-     Если такой истории на сетке нет, ссылка остаётся простым текстом. */
+  /* Пока курсор на ссылке или цитате в тексте, на сетке горит только её плитка (история или человек),
+     остальные гаснут; курсор ушёл — подсветка возвращается к выбранной истории и её группе. */
+  function hoverOnly(el, target) {
+    el.addEventListener("mouseenter", function () {
+      lightOnly(target);
+      target.el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    });
+    el.addEventListener("mouseleave", function () { light(null); });
+  }
+
+  /* Заметки на полях со ссылками на другие истории («Морфология и поиск»): история ищется по названию,
+     по нажатию открывается. Если такой истории на сетке нет, ссылка остаётся простым текстом. */
   function storyByText(text) {
     var t = text.replace(/[«»„“"]/g, "").trim().toLowerCase();
     return stories.filter(function (s) {
@@ -451,16 +460,19 @@
       if (!target) { a.classList.add("story-link_none"); return; }
       a.classList.add("story-link");
       a.href = "#" + encodeURIComponent(target.id);
-      a.addEventListener("mouseenter", function () {
-        light(target);
-        target.el.scrollIntoView({ behavior: "smooth", block: "nearest" });
-      });
-      a.addEventListener("mouseleave", function () { light(null); });
+      hoverOnly(a, target);
       a.addEventListener("click", function (event) {
         event.preventDefault();
         event.stopPropagation();
         select(target.id);
       });
+    });
+    /* цитаты: автор — человек с круглой плиткой на сетке */
+    root.querySelectorAll("blockquote").forEach(function (q) {
+      var author = q.querySelector("footer");
+      var name = author ? author.textContent.replace(/^[\s—–-]+/, "").trim() : "";
+      var target = byId["p:" + name];
+      if (target) hoverOnly(q, target);
     });
   }
 
@@ -629,6 +641,15 @@
     nodes.forEach(function (m) {
       m.el.classList.toggle("is-on", !!focus && (m === focus || !!on[m.id]));
       m.el.classList.toggle("is-focus", m === focus);
+    });
+  }
+
+  /* горит только одна плитка */
+  function lightOnly(n) {
+    grid.classList.add("is-dim");
+    nodes.forEach(function (m) {
+      m.el.classList.toggle("is-on", m === n);
+      m.el.classList.toggle("is-focus", m === n);
     });
   }
 
