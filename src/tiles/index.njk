@@ -20,20 +20,6 @@ title: Сеть плитками — прототип
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&display=swap">
 </head>
 <body class="net tiles">
-  {#- Бегунки отступов между плитками — для настройки сетки вручную -#}
-  <form class="gap-controls" aria-label="Отступы между плитками" onsubmit="return false">
-    <label class="gap-controls__row" for="gap-x">
-      <span class="gap-controls__name">По горизонтали</span>
-      <input type="range" id="gap-x" min="0" max="160" step="1" value="32">
-      <span class="gap-controls__value"><output for="gap-x">32</output> px</span>
-    </label>
-    <label class="gap-controls__row" for="gap-y">
-      <span class="gap-controls__name">По вертикали</span>
-      <input type="range" id="gap-y" min="0" max="160" step="1" value="32">
-      <span class="gap-controls__value"><output for="gap-y">32</output> px</span>
-    </label>
-  </form>
-
   <main class="tiles-grid" id="tiles-grid" aria-label="Истории"></main>
 
   {#- Полные тексты историй для выезжающей панели. Пока есть только «Библия». -#}
