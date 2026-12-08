@@ -622,6 +622,51 @@
   }
   progress();
 
+  /* ---------- Служебные бегунки: кегль заголовка и свечение вокруг него ----------
+     Кегль меняется только у заголовка: отступы во вступлении и ширина текстового блока остаются.
+     Свечение — как ореол плиток в glow_screen.py: три слоя размытия цвета текста
+     (радиусы 0.006, 0.025 и 0.08 «короткой стороны» — здесь 5×кегль, яркость 0.6, 0.5 и 0.45) × сила. */
+  var title = introBox.querySelector(".tiles-intro__title");
+  var GLOW_LAYERS = [[0.006, 0.6], [0.025, 0.5], [0.08, 0.45]];
+  var tune = { size: 0, glow: 0 };
+  function applyTitle() {
+    if (tune.size) title.style.fontSize = tune.size + "px";
+    var px = parseFloat(getComputedStyle(title).fontSize);
+    var shadows = [];
+    GLOW_LAYERS.forEach(function (layer) {
+      var alpha = layer[1] * tune.glow;
+      /* ярче 100% — тот же слой несколько раз */
+      for (var n = Math.ceil(alpha); n > 0; n--) {
+        var a = Math.min(1, alpha / Math.ceil(alpha));
+        shadows.push("0 0 " + (px * 5 * layer[0] * 2).toFixed(1) + "px rgba(255, 255, 255, " + a.toFixed(3) + ")");
+      }
+    });
+    title.style.textShadow = shadows.join(", ") || "none";
+  }
+  function slider(label, min, max, step, value, format, onInput) {
+    var row = h("label", "tiles-tune__row");
+    row.appendChild(h("span", "", label));
+    var out = row.appendChild(h("span", "tiles-tune__value", format(value)));
+    var input = row.appendChild(h("input"));
+    input.type = "range";
+    input.min = min; input.max = max; input.step = step; input.value = value;
+    input.addEventListener("input", function () {
+      out.textContent = format(+input.value);
+      onInput(+input.value);
+    });
+    return row;
+  }
+  var tunePanel = h("div", "tiles-tune");
+  tunePanel.addEventListener("click", function (event) { event.stopPropagation(); });
+  document.body.appendChild(tunePanel);
+  requestAnimationFrame(function () {
+    var start = Math.round(parseFloat(getComputedStyle(title).fontSize));
+    tunePanel.appendChild(slider("Кегль заголовка", 24, 160, 1, start,
+      function (v) { return v + " px"; }, function (v) { tune.size = v; applyTitle(); }));
+    tunePanel.appendChild(slider("Свечение заголовка", 0, 4, 0.05, 0,
+      function (v) { return Math.round(v * 100) + "%"; }, function (v) { tune.glow = v; applyTitle(); }));
+  });
+
   /* Вступление занимает три средние колонки (на узком экране — все три).
      Плитки обтекают его и мельчают ровно настолько, чтобы вся сетка помещалась в экран без прокрутки:
      перебираются варианты числа колонок, для каждого подбирается наибольшая ширина колонки,
