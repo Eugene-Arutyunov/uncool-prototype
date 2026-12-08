@@ -1,6 +1,6 @@
 /* Прототип «сеть плитками». Страница /tiles/.
-   Фон чёрный, чтобы было видно свечение плиток. 28 историй лежат сеткой 7 × 4 ровно на один экран:
-   каждая плитка вписана в свою клетку целиком, промежутки даёт чёрное поле вокруг «экрана».
+   Фон чёрный, чтобы было видно свечение плиток. 28 историй лежат колонками как на rekall.me:
+   ширина у плиток одна, высота — по картинке, промежутки минимальные (раскладка — в tiles.js).
    Карточки — из network.css без изменений. */
 
 html, body { height: 100%; }
@@ -12,20 +12,33 @@ html, body { height: 100%; }
   overflow: hidden;
 }
 
+/* Минимальный промежуток между «экранами»: свечение каждой плитки видно на соседних */
+.tiles { --gap: 8px; }
+
 .tiles-grid {
-  display: grid;
-  transition: margin-left .35s cubic-bezier(.16, 1, .3, 1);
-  grid-template-columns: repeat(var(--columns, 7), minmax(0, 1fr));
-  grid-template-rows: repeat(var(--rows, 4), minmax(0, 1fr));
+  display: flex;
+  gap: var(--gap);
+  align-items: flex-start;
+  box-sizing: border-box;
   height: 100vh;
   height: 100dvh;
+  padding: var(--gap);
+  overflow-y: auto;
+  transition: margin-left .35s cubic-bezier(.16, 1, .3, 1);
+}
+
+.tiles-grid__column {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--gap);
+  min-width: 0;
 }
 
 .tile {
   position: relative;
   display: block;
-  min-width: 0;
-  min-height: 0;
+  width: 100%;
   margin: 0;
   padding: 0;
   border: 0;
@@ -33,24 +46,34 @@ html, body { height: 100%; }
   color: inherit;
   font: inherit;
   cursor: pointer;
+  /* чёрное поле вокруг экрана не закрывает свечение соседей */
+  mix-blend-mode: screen;
   transition: opacity .15s ease, filter .15s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
-.tile__image {
+.tile__screen {
+  position: relative;
   display: block;
   width: 100%;
-  height: 100%;
-  object-fit: contain;
 }
 
-/* Подпись — внизу клетки, в чёрном поле под «экраном»; видна при наведении и у выбранной плитки */
+.tile__image {
+  position: absolute;
+  display: block;
+  max-width: none;
+  pointer-events: none;
+}
+
+/* Подпись — внизу экрана; видна при наведении и у выбранной плитки */
 .tile__label {
   position: absolute;
-  right: 8%;
-  bottom: 2%;
-  left: 8%;
+  right: 0;
+  bottom: 0;
+  left: 0;
   overflow: hidden;
+  padding: 16px 8px 6px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, .7));
   font-size: 12px;
   line-height: 1.25;
   text-align: center;
@@ -61,13 +84,14 @@ html, body { height: 100%; }
   pointer-events: none;
 }
 
-.tile_empty .tile__label { bottom: 45%; opacity: .6; white-space: normal; }
+.tile_empty .tile__screen { outline: 1px solid rgba(255, 255, 255, .2); }
+.tile_empty .tile__label { bottom: 40%; background: none; opacity: .6; white-space: normal; }
 
 .tile.is-focus .tile__label,
 .tile.is-selected .tile__label,
 .tile:focus-visible .tile__label { opacity: 1; }
 
-.tile:focus-visible { outline: 1px dashed rgba(255, 255, 255, .5); outline-offset: -6px; }
+.tile:focus-visible { outline: 1px dashed rgba(255, 255, 255, .5); outline-offset: 2px; }
 
 /* Наведение или выбор: истории, не связанные с этой, гаснут */
 .tiles-grid.is-dim .tile {
@@ -126,18 +150,10 @@ html, body { height: 100%; }
 
 /* Панель открыта: сетка занимает оставшиеся 40% экрана и перестраивается в 4 колонки × 7 рядов,
    чтобы плитки в узкой полосе оставались крупными. Порядок тот же — по годам. */
-.has-panel .tiles-grid {
-  margin-left: 60vw;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  grid-template-rows: repeat(7, minmax(0, 1fr));
-}
+.has-panel .tiles-grid { margin-left: 60vw; }
 
 /* На узком экране панель почти во всю ширину, сетка остаётся под ней */
 @media (max-width: 760px) {
   .story-panel { width: calc(100vw - 32px); }
-  .has-panel .tiles-grid {
-    margin-left: 0;
-    grid-template-columns: repeat(var(--columns, 7), minmax(0, 1fr));
-    grid-template-rows: repeat(var(--rows, 4), minmax(0, 1fr));
-  }
+  .has-panel .tiles-grid { margin-left: 0; }
 }

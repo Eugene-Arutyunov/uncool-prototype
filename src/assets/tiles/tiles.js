@@ -326,8 +326,13 @@
 
   /* ---------- Плитки ---------- */
 
+  /* Сетка как на rekall.me: колонки одинаковой ширины, плитка по высоте — в пропорциях своей картинки,
+     каждая следующая (по году) встаёт в самую короткую колонку, поэтому дыр между плитками нет.
+     Колонок 7; пока открыта панель истории — 4; на узком экране — 3. */
   var COLUMNS = 7;
-  var ROWS = 4;
+  var COLUMNS_PANEL = 4;
+  var COLUMNS_NARROW = 3;
+  var narrow = window.matchMedia("(max-width: 760px)");
 
   var graph = buildGraph();
 
@@ -475,12 +480,14 @@
     panel.hidden = false;
     /* сетка уезжает вправо и сжимается в оставшиеся 40% экрана, подсветка связей остаётся */
     document.body.classList.add("has-panel");
+    layout();
     requestAnimationFrame(function () { panel.classList.add("is-open"); });
   }
 
   function hidePanel() {
     panel.classList.remove("is-open");
     document.body.classList.remove("has-panel");
+    layout();
     setTimeout(function () { if (!panel.classList.contains("is-open")) panel.hidden = true; }, 350);
   }
 
@@ -489,23 +496,32 @@
     .filter(function (n) { return n.type === "story"; })
     .sort(function (a, b) { return a.year - b.year; });
 
-  grid.style.setProperty("--columns", COLUMNS);
-  grid.style.setProperty("--rows", ROWS);
-
   nodes.forEach(function (n) {
     var t = data.tiles["story:" + n.label];
     var tile = h("button", "tile");
     tile.type = "button";
     tile.setAttribute("aria-label", n.label + ", " + n.year);
+    /* «экран» — сама картинка без чёрного поля вокруг; поле со свечением выходит за его края
+       и ложится на промежутки и соседние плитки (смешивание screen в tiles.css) */
+    var screen = tile.appendChild(h("span", "tile__screen"));
+    n.ratio = 4 / 3;
     if (t) {
+      var pad = Math.min(t.w, t.h) * 0.15 / 1.3;
+      var sw = t.w - 2 * pad, sh = t.h - 2 * pad;
+      n.ratio = sw / sh;
       var img = h("img", "tile__image");
       img.src = t.src;
       img.alt = "";
-      tile.appendChild(img);
+      img.style.width = (t.w / sw * 100).toFixed(3) + "%";
+      img.style.height = (t.h / sh * 100).toFixed(3) + "%";
+      img.style.left = (-pad / sw * 100).toFixed(3) + "%";
+      img.style.top = (-pad / sh * 100).toFixed(3) + "%";
+      screen.appendChild(img);
     } else {
       tile.classList.add("tile_empty");
     }
-    tile.appendChild(h("span", "tile__label", n.label));
+    screen.style.aspectRatio = n.ratio.toFixed(4);
+    screen.appendChild(h("span", "tile__label", n.label));
     tile.addEventListener("mouseenter", function () { light(n); });
     tile.addEventListener("mouseleave", function () { light(null); });
     tile.addEventListener("focus", function () { light(n); });
@@ -514,9 +530,30 @@
       event.stopPropagation();
       select(state.selected === n.id ? null : n.id);
     });
-    grid.appendChild(tile);
     n.el = tile;
   });
+
+  /* раскладка по колонкам: высота плитки при ширине колонки 1 — это 1 / пропорция */
+  var columnsNow = 0;
+  function layout() {
+    var count = narrow.matches ? COLUMNS_NARROW
+      : document.body.classList.contains("has-panel") ? COLUMNS_PANEL : COLUMNS;
+    if (count === columnsNow) return;
+    columnsNow = count;
+    grid.textContent = "";
+    var cols = [], heights = [];
+    for (var i = 0; i < count; i++) {
+      cols.push(grid.appendChild(h("div", "tiles-grid__column")));
+      heights.push(0);
+    }
+    nodes.forEach(function (n) {
+      var k = heights.indexOf(Math.min.apply(null, heights));
+      cols[k].appendChild(n.el);
+      heights[k] += 1 / n.ratio;
+    });
+  }
+  layout();
+  narrow.addEventListener("change", layout);
 
   /* истории, связанные с данной: общий герой, событие или технология */
   function related(n) {
