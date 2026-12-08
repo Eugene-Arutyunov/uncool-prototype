@@ -664,9 +664,10 @@
   function unit(n) { return (n.type === "person" ? PERSON_WIDTH : 1) / n.ratio; }
 
   /* раскладка при ширине колонки w (px): в какую колонку какая плитка и высота самой высокой колонки */
+  /* introHeight === null — без вступления (открыта история) */
   function plan(count, w, introHeight, gap) {
     var start = count > INTRO_SPAN ? Math.floor((count - INTRO_SPAN) / 2) : 0;
-    var span = Math.min(INTRO_SPAN, count);
+    var span = introHeight === null ? 0 : Math.min(INTRO_SPAN, count);
     var heights = [], placed = [];
     for (var i = 0; i < count; i++) heights.push(i >= start && i < start + span ? introHeight + gap : 0);
     nodes.forEach(function (n) {
@@ -706,11 +707,17 @@
     if (introHeight) build(introHeight);
   }
 
+  /* Пока открыта история (на широком экране), заголовка и описания нет: прогресс-бар переезжает
+     наверх над плитками, а плитки занимают всё остальное место */
   function build(introHeight) {
     var panelOpen = document.body.classList.contains("has-panel");
-    var gap = parseFloat(getComputedStyle(grid).columnGap) || 0;
-    var width = document.documentElement.clientWidth * (panelOpen && !narrow.matches ? 0.4 : 1);
-    var height = grid.clientHeight;
+    var compact = panelOpen && !narrow.matches;
+    grid.classList.toggle("is-compact", compact);
+    if (compact) introHeight = null;
+    var gridStyle = getComputedStyle(grid);
+    var gap = parseFloat(gridStyle.columnGap) || 0;
+    var width = document.documentElement.clientWidth * (compact ? 0.4 : 1);
+    var height = grid.clientHeight - parseFloat(gridStyle.paddingTop) + gap;
     var best;
     if (narrow.matches) {
       best = plan(COLUMNS_NARROW, (width - gap * (COLUMNS_NARROW + 1)) / COLUMNS_NARROW, introHeight, gap);
@@ -730,11 +737,21 @@
       cols.push(col);
     }
     /* в первой из средних колонок — само вступление шириной в span колонок, в остальных — пустое место */
+    if (compact) {
+      /* прогресс-бар — над колонками, ровно по их ширине; колонки стоят по центру, бар тоже
+         (считаем ширину, а не координаты: сетка в этот момент ещё уезжает вправо) */
+      grid.appendChild(bar);
+      bar.style.width = (best.count * best.w + (best.count - 1) * gap) + "px";
+    } else if (bar.parentNode !== introBox) {
+      bar.style.width = "";
+      introBox.appendChild(bar);
+    }
     intro.style.setProperty("--span", best.span);
     for (var j = best.start; j < best.start + best.span; j++) {
       cols[j].appendChild(j === best.start ? intro : h("div", "tiles-intro__place")).style.height = introHeight + "px";
     }
     nodes.forEach(function (n, idx) { cols[best.placed[idx]].appendChild(n.el); });
+    if (compact) return 0;
     var style = getComputedStyle(intro);
     var needed = Math.ceil(introBox.offsetHeight + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom));
     return needed > introHeight ? needed : 0;
