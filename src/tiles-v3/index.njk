@@ -1,0 +1,37 @@
+---
+permalink: tilesv3/
+eleventyExcludeFromCollections: true
+title: Сеть плитками v3 — прототип
+---
+{#- Прототип отображения «сеть плитками», v3: сетка всегда целиком помещается в окно (число колонок
+    подбирается под размер окна), а плитки поворачиваются лицом к той, что под курсором.
+    Не в навигации и закрыт от индексации. Данные: tiles.11tydata.js.
+    Сделан из v1: вступления и прогресса нет.
+    Общее у версий — в /assets/tiles/: core.js (сеть, плитки, панель), tiles.css, картинки и шрифты. Свои у v3 — раскладка и поворот: /assets/tiles-v3/. -#}
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{{ title }}</title>
+  <link rel="stylesheet" href="/bundle.css">
+  <link rel="stylesheet" href="/assets/network/network.css">
+  <link rel="stylesheet" href="/assets/tiles/tiles.css">
+  <link rel="stylesheet" href="/assets/tiles-v3/tiles.css">
+  <link rel="stylesheet" href="/assets/tiles/fonts.css">
+</head>
+<body class="net tiles tiles_v3">
+  <main class="tiles-grid" id="tiles-grid" aria-label="Истории"></main>
+
+  {#- Полные тексты историй для выезжающей панели. Пока есть только «Библия». -#}
+  <template id="story-style"><link rel="stylesheet" href="/assets/tiles/story/story.css"></template>
+  <template class="story-text" data-story="Библия">
+    {% include "tiles/bibliya.njk" %}
+  </template>
+
+  <script type="application/json" id="net-data">{{ tilesJson | safe }}</script>
+  <script src="/assets/tiles/core.js"></script>
+  <script src="/assets/tiles-v3/tiles.js"></script>
+</body>
+</html>
