@@ -7,7 +7,8 @@ title: Сеть плитками v2 — прототип
     колонками одинаковой ширины, как на rekall.me; по клику — выезжающая панель с историей.
     Не в навигации и закрыт от индексации. Данные: tiles.11tydata.js. Код и стили: /assets/tiles/.
     Вариант v2: копия /tilesv1/ (v1, тег tiles-v1) со вступлением посередине сетки — заголовок, описание
-    и прогресс-бар прокликанных плиток. Код и стили v2 — /assets/tiles-v2/, картинки и шрифты общие. -#}
+    и прогресс-бар прокликанных плиток. Общее у версий — в /assets/tiles/: core.js (сеть, плитки, панель), intro.js и intro.css (вступление),
+    tiles.css, картинки и шрифты. Своя у v2 только раскладка — /assets/tiles-v2/tiles.js. -#}
 <!doctype html>
 <html lang="ru">
 <head>
@@ -17,7 +18,8 @@ title: Сеть плитками v2 — прототип
   <title>{{ title }}</title>
   <link rel="stylesheet" href="/bundle.css">
   <link rel="stylesheet" href="/assets/network/network.css">
-  <link rel="stylesheet" href="/assets/tiles-v2/tiles.css">
+  <link rel="stylesheet" href="/assets/tiles/tiles.css">
+  <link rel="stylesheet" href="/assets/tiles/intro.css">
   <link rel="stylesheet" href="/assets/tiles/fonts.css">
 </head>
 <body class="net tiles">
@@ -30,6 +32,8 @@ title: Сеть плитками v2 — прототип
   </template>
 
   <script type="application/json" id="net-data">{{ tilesJson | safe }}</script>
+  <script src="/assets/tiles/core.js"></script>
+  <script src="/assets/tiles/intro.js"></script>
   <script src="/assets/tiles-v2/tiles.js"></script>
 </body>
 </html>

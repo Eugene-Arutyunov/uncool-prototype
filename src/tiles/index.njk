@@ -5,7 +5,7 @@ title: Сеть плитками v1 — прототип
 ---
 {#- Прототип отображения «сеть плитками»: истории из базы Notion (кроме «Под вопросом») плитками-картинками,
     колонками одинаковой ширины, как на rekall.me; по клику — выезжающая панель с историей.
-    Не в навигации и закрыт от индексации. Данные: tiles.11tydata.js. Код и стили: /assets/tiles/. -#}
+    Не в навигации и закрыт от индексации. Данные: tiles.11tydata.js. Код и стили: /assets/tiles/ (общая часть всех версий — core.js). -#}
 <!doctype html>
 <html lang="ru">
 <head>
@@ -28,6 +28,7 @@ title: Сеть плитками v1 — прототип
   </template>
 
   <script type="application/json" id="net-data">{{ tilesJson | safe }}</script>
+  <script src="/assets/tiles/core.js"></script>
   <script src="/assets/tiles/tiles.js"></script>
 </body>
 </html>
