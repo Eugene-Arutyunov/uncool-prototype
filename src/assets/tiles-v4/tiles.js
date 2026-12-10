@@ -1,7 +1,7 @@
 /*
   Прототип «сеть плитками», v4. Страница /tilesv4/.
   Общая часть (сеть, плитки, текст истории) — /assets/tiles/core.js; здесь раскладка и чтение.
-  Сделана из v3 без линий и поворота. Персоналий нет; есть одно окошко без истории — старый логотип «Яndex».
+  Сделана из v3 без линий. Персоналий нет; есть одно окошко без истории — старый логотип «Яndex».
 
   Главная — облако: плитки разного размера с большими промежутками лежат на пяти слоях глубины.
   Дальний слой мельче и темнее, ближний — сверху. Слои по-разному сдвигаются за курсором
@@ -210,9 +210,15 @@
     list.forEach(function (p) {
       var s = p.it.el.style;
       s.width = p.r.w.toFixed(1) + "px";
+      s.setProperty("--persp", (p.r.w * 5).toFixed(0) + "px");
       s.setProperty("--x", p.r.x.toFixed(1) + "px");
       s.setProperty("--y", p.r.y.toFixed(1) + "px");
+      /* центр плитки — для поворота к плитке под курсором */
+      p.it.cx = p.r.x + p.r.w / 2;
+      p.it.cy = p.r.y + p.r.h / 2;
+      p.it.w = p.r.w;
     });
+    turn(null);
   }
 
   var built = false;
@@ -257,11 +263,41 @@
       el.style.setProperty("--hx", clamp(dx).toFixed(1) + "px");
       el.style.setProperty("--hy", clamp(dy).toFixed(1) + "px");
     });
+    el.addEventListener("pointerenter", function () { turn(it); });
     el.addEventListener("pointerleave", function () {
       el.style.setProperty("--hx", "0px");
       el.style.setProperty("--hy", "0px");
+      turn(null);
     });
   });
+
+  /* ---------- Поворот к плитке под курсором, как в v3 ----------
+     Все остальные плитки облака чуть поворачиваются лицом к той, что под курсором: смотрят в точку
+     над её центром на высоте DEPTH средних ширин плитки — соседние поворачиваются чуть-чуть, дальние
+     заметнее. TURN ослабляет поворот: дальше TURN × 90° плитка не повернётся. Сама плитка под курсором
+     лежит плоско. В режиме чтения миниатюры не поворачиваются. Углы уходят в CSS (--rx, --ry). */
+  var DEPTH = 3;
+  var TURN = 0.8;
+
+  function turn(target) {
+    var on = target && !core.panelOpen() && !still.matches;
+    var depth = 0;
+    if (on) {
+      items.forEach(function (it) { depth += it.w || 0; });
+      depth = DEPTH * depth / items.length;
+    }
+    var deg = TURN * 180 / Math.PI;
+    items.forEach(function (it) {
+      var rx = 0, ry = 0;
+      if (on && depth && it !== target) {
+        /* цель правее — плитка поворачивается вправо; цель ниже — наклоняется вниз */
+        ry = Math.atan((target.cx - it.cx) / depth) * deg;
+        rx = -Math.atan((target.cy - it.cy) / depth) * deg;
+      }
+      it.el.style.setProperty("--rx", rx.toFixed(2) + "deg");
+      it.el.style.setProperty("--ry", ry.toFixed(2) + "deg");
+    });
+  }
 
   /* ---------- Чтение: истории одна за другой ---------- */
 
