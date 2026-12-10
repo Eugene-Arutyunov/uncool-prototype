@@ -1,5 +1,5 @@
 /*
-  Общая часть прототипов «сеть плитками»: /tilesv1/, /tilesv2/, /tilesv3/. Без библиотек.
+  Общая часть прототипов «сеть плитками»: /tilesv1/–/tilesv4/. Без библиотек.
 
   Здесь всё, что у версий одинаково: сеть связей между историями, сами плитки, выезжающая панель истории,
   подсветка связанного при наведении и выбор. Версии отличаются раскладкой: каждая вызывает TilesCore(),
@@ -497,6 +497,11 @@ window.TilesCore = function (hooks) {
     plural: plural,
     unit: unit,
     panelOpen: function () { return document.body.classList.contains("has-panel"); },
+    panelBody: panelBody,
+    /* выбрать плитку по id (null — снять выбор), как нажатием */
+    select: select,
+    /* текст истории — тот же, что показывает панель; v4 ставит истории в панель одну за другой */
+    render: function (node) { return texts[node.label] ? fullText(texts[node.label], node) : shortText(node); },
     /* запуск: первая раскладка, пересчёт при смене узкого и широкого экрана, история из адреса */
     start: function (fn) {
       layout = fn;
