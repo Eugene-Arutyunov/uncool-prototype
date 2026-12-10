@@ -98,38 +98,57 @@
     return Math.max(dx, dy);
   }
 
-  /* Крупные плитки ставятся первыми; каждая из TRIES случайных мест выбирает то, где до соседей
-     дальше всего. Если кому-то не хватило промежутка MIN_GAP, все плитки уменьшаются и раскладка
-     повторяется. */
+  /* во сколько раз плитки крупнее, чем в первой версии облака, и какой промежуток тогда допустим, px */
+  var GROW = 1.2;
+  var GROWN_GAP = 16;
+  /* сколько раскладок с разным зерном пробуется для увеличенных плиток и сколько мест у каждой плитки */
+  var SEEDS = 12;
+  var GROWN_TRIES = 200;
+
+  /* Одна раскладка: крупные плитки ставятся первыми; каждая из tries случайных мест выбирает то,
+     где до соседей дальше всего. worst — самый маленький промежуток, который получился. */
+  function attempt(order, base, seed, tries, W, H) {
+    var rnd = random(seed);
+    var placed = [], worst = Infinity;
+    order.forEach(function (it) {
+      var w = base * it.k * Math.sqrt(it.ratio), hh = base * it.k / Math.sqrt(it.ratio);
+      var best = null, bestScore = -Infinity;
+      for (var t = 0; t < tries; t++) {
+        var r = {
+          x: EDGE + rnd() * Math.max(0, W - 2 * EDGE - w),
+          y: EDGE + rnd() * Math.max(0, H - 2 * EDGE - hh),
+          w: w, h: hh,
+        };
+        var score = Infinity;
+        for (var i = 0; i < placed.length; i++) score = Math.min(score, distance(r, placed[i].r));
+        if (score > bestScore) { bestScore = score; best = r; }
+      }
+      worst = Math.min(worst, bestScore);
+      placed.push({ it: it, r: best });
+    });
+    return { placed: placed, worst: worst };
+  }
+
+  /* Размер плиток считается, как в первой версии облака (FILL, промежуток не меньше MIN_GAP),
+     и увеличивается в GROW раз. Крупные плитки раскладываются с разными зёрнами, берётся раскладка
+     с самым большим наименьшим промежутком; если и он меньше GROWN_GAP, плитки чуть уменьшаются. */
   function cloud(W, H) {
     var area = items.reduce(function (sum, it) { return sum + it.k * it.k; }, 0);
     var base = Math.sqrt(FILL * W * H / area);
     var order = items.slice().sort(function (a, b) { return b.k - a.k; });
+    for (var n = 0; n < 20 && attempt(order, base, 7, TRIES, W, H).worst < MIN_GAP; n++) base *= 0.93;
+    base *= GROW;
     var result = null;
-    for (var attempt = 0; attempt < 20; attempt++) {
-      var rnd = random(7);
-      var placed = [], worst = Infinity;
-      order.forEach(function (it) {
-        var w = base * it.k * Math.sqrt(it.ratio), hh = base * it.k / Math.sqrt(it.ratio);
-        var best = null, bestScore = -Infinity;
-        for (var t = 0; t < TRIES; t++) {
-          var r = {
-            x: EDGE + rnd() * Math.max(0, W - 2 * EDGE - w),
-            y: EDGE + rnd() * Math.max(0, H - 2 * EDGE - hh),
-            w: w, h: hh,
-          };
-          var score = Infinity;
-          placed.forEach(function (p) { score = Math.min(score, distance(r, p.r)); });
-          if (score > bestScore) { bestScore = score; best = r; }
-        }
-        worst = Math.min(worst, bestScore);
-        placed.push({ it: it, r: best });
-      });
-      result = placed;
-      if (worst >= MIN_GAP) break;
-      base *= 0.93;
+    for (var shrink = 0; shrink < 20; shrink++) {
+      result = null;
+      for (var seed = 1; seed <= SEEDS; seed++) {
+        var p = attempt(order, base, seed, GROWN_TRIES, W, H);
+        if (!result || p.worst > result.worst) result = p;
+      }
+      if (result.worst >= GROWN_GAP) break;
+      base *= 0.97;
     }
-    return result;
+    return result.placed;
   }
 
   /* ---------- Миниатюры вокруг полосы текста ---------- */
