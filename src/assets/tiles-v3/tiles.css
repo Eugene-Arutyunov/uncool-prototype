@@ -73,3 +73,24 @@
 @media (prefers-reduced-motion: reduce) {
   .tiles_v3 .tile__screen { transform: none; }
 }
+
+/* Переключатель линий — почти незаметный: мелкий серый текст в правом нижнем углу,
+   проявляется при наведении. Выключенные линии — текст зачёркнут. */
+.tiles-lines-toggle {
+  position: fixed;
+  right: 10px;
+  bottom: 8px;
+  z-index: 4;
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  color: rgba(255, 255, 255, .22);
+  font: 400 10px/1.2 "YS Text", "Helvetica Neue", Arial, sans-serif;
+  cursor: pointer;
+  transition: color .2s ease;
+}
+
+.tiles-lines-toggle:hover,
+.tiles-lines-toggle:focus-visible { color: rgba(255, 255, 255, .7); }
+
+.tiles-lines-toggle[aria-pressed="false"] { text-decoration: line-through; }
