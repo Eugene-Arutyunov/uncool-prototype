@@ -4,7 +4,7 @@
   Сделана из v3 без линий и поворота. Персоналий нет; есть одно окошко без истории — старый логотип «Яndex».
 
   Главная — облако: плитки разного размера с большими промежутками лежат на пяти слоях глубины.
-  Дальний слой мельче, темнее и чуть размыт, ближний — сверху. Слои по-разному сдвигаются за курсором
+  Дальний слой мельче и темнее, ближний — сверху. Слои по-разному сдвигаются за курсором
   (параллакс), по этому и читается глубина. Наведение ничего не гасит: «экран» плитки чуть съезжает
   к курсору от своего центра.
 
@@ -272,12 +272,16 @@
     more();
   }
 
+  /* граница между историями: контурный кружок со стрелкой вниз */
+  var NEXT_MARK = '<svg class="reading__next" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">' +
+    '<circle cx="12" cy="12" r="11.5"/><path d="M12 7v10M8 13l4 4 4-4"/></svg>';
+
   function appendNext() {
     var node = queue.shift();
     if (!node) return false;
     var section = h("section", "reading__story");
     section.dataset.id = node.id;
-    section.appendChild(h("p", "reading__next", "Следующая история"));
+    section.insertAdjacentHTML("beforeend", NEXT_MARK);
     section.appendChild(core.render(node));
     panelBody.appendChild(section);
     return true;
