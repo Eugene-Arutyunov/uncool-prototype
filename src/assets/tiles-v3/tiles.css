@@ -46,14 +46,16 @@
 }
 
 /* цвет каждой линии — ключевой цвет плитки, к которой она тянется (ставит tiles.js) */
-.tiles-lines line {
+.tiles-lines path {
+  fill: none;
   stroke-width: 1px;
+  stroke-linejoin: miter;
   stroke-opacity: .5;
   stroke-dasharray: 1;
   stroke-dashoffset: 0;
 }
 
-.tiles-lines line.is-out {
+.tiles-lines path.is-out {
   stroke-dashoffset: 1;
   transition: stroke-dashoffset 1s cubic-bezier(.16, 1, .3, 1);
 }

@@ -100,7 +100,10 @@
   }
 
   /* ---------- Линии к связанным плиткам ----------
-     От центра плитки под курсором — к центру каждой связанной; линия окрашена в ключевой цвет плитки,
+     От центра плитки под курсором — к центру каждой связанной, как дорожки на печатной плате:
+     прямой участок по горизонтали или вертикали, излом на 45°, диагональ, излом обратно и снова прямо
+     (route). Линии, которые уходят в одну сторону, идут параллельно с шагом TRACE_STEP, а не друг по другу.
+     Линия окрашена в ключевой цвет плитки,
      к которой тянется. Курсор ушёл с плитки — её линии втягиваются обратно в неё (tiles.css) и после этого
      удаляются; линии новой плитки появляются сразу.
      Глубина: плитка под курсором ближе всех, линии — за ней, остальные плитки — за линиями.
@@ -112,8 +115,32 @@
   lines.addEventListener("transitionend", function (event) {
     var group = event.target.parentNode;
     event.target.remove();
-    if (!group.querySelector("line")) group.remove();
+    if (!group.querySelector("path")) group.remove();
   });
+
+  /* шаг между параллельными дорожками, px */
+  var TRACE_STEP = 4;
+
+  /* Дорожка из a в b только под углами 0, 45 и 90°: по ведущей оси (той, где расстояние больше)
+     половина прямого участка, затем диагональ, затем вторая половина прямого участка */
+  function route(a, b) {
+    var dx = b.x - a.x, dy = b.y - a.y;
+    var sx = dx < 0 ? -1 : 1, sy = dy < 0 ? -1 : 1;
+    var ax = Math.abs(dx), ay = Math.abs(dy);
+    var p1, p2;
+    if (ax >= ay) {
+      var half = (ax - ay) / 2;
+      p1 = { x: a.x + sx * half, y: a.y };
+      p2 = { x: p1.x + sx * ay, y: b.y };
+    } else {
+      var halfY = (ay - ax) / 2;
+      p1 = { x: a.x, y: a.y + sy * halfY };
+      p2 = { x: b.x, y: p1.y + sy * ax };
+    }
+    return [a, p1, p2, b].map(function (p, i) {
+      return (i ? "L" : "M") + p.x.toFixed(1) + " " + p.y.toFixed(1);
+    }).join(" ");
+  }
 
   function svg(name, attrs, parent) {
     var node = document.createElementNS(SVG, name);
@@ -149,7 +176,7 @@
   }
 
   function connect(target) {
-    Array.prototype.forEach.call(lines.querySelectorAll("line:not(.is-out)"), function (line) {
+    Array.prototype.forEach.call(lines.querySelectorAll("path:not(.is-out)"), function (line) {
       line.setAttribute("class", "is-out");
     });
     if (!target) return;
@@ -162,12 +189,27 @@
     /* плитка человека круглая; у остальных скругление ≈ 4% короткой стороны, как в картинках */
     var radius = target.type === "person" ? el.offsetWidth / 2 : Math.min(el.offsetWidth, el.offsetHeight) * 0.04;
     svg("rect", { x: el.offsetLeft, y: el.offsetTop, width: el.offsetWidth, height: el.offsetHeight, rx: radius, fill: "#000" }, mask);
+    /* связанные плитки по сторонам света: куда дорожка уходит из плитки под курсором */
+    var sides = {};
     nodes.forEach(function (n) {
       if (n === target || !n.el.classList.contains("is-on")) return;
       var to = center(n);
-      svg("line", { pathLength: 1, x1: from.x, y1: from.y, x2: to.x, y2: to.y, stroke: keyColor(n) }, group);
+      var dx = to.x - from.x, dy = to.y - from.y;
+      var side = Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? "left" : "right") : (dy < 0 ? "up" : "down");
+      (sides[side] = sides[side] || []).push({ n: n, to: to });
     });
-    if (!group.querySelector("line")) group.remove();
+    Object.keys(sides).forEach(function (side) {
+      var list = sides[side];
+      var across = side === "left" || side === "right" ? "y" : "x";
+      /* по порядку поперёк направления, чтобы параллельные дорожки не перекрещивались */
+      list.sort(function (a, b) { return a.to[across] - b.to[across]; });
+      list.forEach(function (item, k) {
+        var start = { x: from.x, y: from.y };
+        start[across] += (k - (list.length - 1) / 2) * TRACE_STEP;
+        svg("path", { pathLength: 1, d: route(start, item.to), stroke: keyColor(item.n) }, group);
+      });
+    });
+    if (!group.querySelector("path")) group.remove();
   }
 
   function turn(target) {
