@@ -1,0 +1,125 @@
+/* Прототип «сеть плитками», v4. Страница /tilesv4/. Подключается после tiles.css.
+   Своё у v4: облако на пяти слоях глубины, сдвиг под курсором, миниатюры вокруг полосы текста.
+   Положение и ширину плиток ставит tiles.js (--x, --y, width), сдвиг за курсором — тоже (--mx, --my, --hx, --hy). */
+
+.tiles_v4 .tiles-grid {
+  display: block;
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+  --mx: 0;
+  --my: 0;
+}
+
+/* при открытой истории сетка не уезжает, как в v1–v3: плитки сами встают вокруг полосы */
+.tiles_v4.has-panel .tiles-grid { margin-left: 0; }
+
+.tiles_v4 .tile {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform: translate3d(var(--x, 0), var(--y, 0), 0);
+}
+
+.tiles_v4 .tiles-grid.is-ready .tile {
+  transition:
+    transform .8s cubic-bezier(.16, 1, .3, 1),
+    width .8s cubic-bezier(.16, 1, .3, 1),
+    opacity .6s ease,
+    filter .6s ease;
+}
+
+.tiles_v4 .tile_logo { cursor: default; }
+
+/* Слои: 0 — ближний, 4 — дальний. Дальний темнее и чуть размыт, ближний лежит сверху.
+   --par — на сколько пикселей слой сдвигается за курсором, когда тот у края окна. */
+.tiles_v4 .tile[data-layer="0"] { z-index: 5; --par: 16; --bright: 1;   --blur: 0px; }
+.tiles_v4 .tile[data-layer="1"] { z-index: 4; --par: 12; --bright: .88; --blur: 0px; }
+.tiles_v4 .tile[data-layer="2"] { z-index: 3; --par: 8;  --bright: .76; --blur: .4px; }
+.tiles_v4 .tile[data-layer="3"] { z-index: 2; --par: 5;  --bright: .63; --blur: .9px; }
+.tiles_v4 .tile[data-layer="4"] { z-index: 1; --par: 3;  --bright: .5;  --blur: 1.4px; }
+
+/* Сдвигается «экран» внутри плитки, а сама кнопка стоит на месте: зона наведения не убегает от курсора */
+.tiles_v4 .tile__screen {
+  filter: brightness(var(--bright, 1)) blur(var(--blur, 0px));
+  transform: translate3d(
+    calc(var(--mx) * var(--par, 0) * -1px + var(--hx, 0px)),
+    calc(var(--my) * var(--par, 0) * -1px + var(--hy, 0px)),
+    0);
+  transition: transform .5s cubic-bezier(.16, 1, .3, 1), filter .6s ease;
+}
+
+/* Наведение ничего не гасит (подсветку связей из core здесь не показываем) */
+.tiles_v4 .tiles-grid .tile,
+.tiles_v4 .tiles-grid.is-dim .tile,
+.tiles_v4 .tiles-grid.is-dim .tile.is-on {
+  opacity: 1;
+  filter: none;
+}
+
+.tiles_v4 .tile:hover .tile__label { opacity: 1; }
+
+/* ---------- Чтение ---------- */
+
+/* миниатюры на одном слое: без параллакса, затемнения слоя и размытия */
+.tiles_v4.has-panel .tile { --par: 0; --bright: 1; --blur: 0px; }
+
+/* все миниатюры погашены; горит та, чья история сейчас читается, и та, что под курсором */
+.tiles_v4.has-panel .tiles-grid .tile,
+.tiles_v4.has-panel .tiles-grid.is-dim .tile,
+.tiles_v4.has-panel .tiles-grid.is-dim .tile.is-on {
+  opacity: .3;
+  filter: grayscale(.85);
+}
+
+.tiles_v4.has-panel .tiles-grid .tile.is-current,
+.tiles_v4.has-panel .tiles-grid .tile:hover,
+.tiles_v4.has-panel .tiles-grid.is-dim .tile.is-current,
+.tiles_v4.has-panel .tiles-grid.is-dim .tile:hover {
+  opacity: 1;
+  filter: none;
+}
+
+.tiles_v4.has-panel .tile.is-current .tile__label { opacity: 0; }
+.tiles_v4.has-panel .tile:hover .tile__label { opacity: 1; }
+
+/* Полоса текста — панель core, поставленная по центру вместо выезда слева: появляется снизу */
+.tiles_v4 .story-panel {
+  left: 50%;
+  width: var(--strip, 680px);
+  border-radius: 6px 6px 0 0;
+  transform: translate(-50%, 48px);
+  opacity: 0;
+  transition:
+    transform .5s cubic-bezier(.16, 1, .3, 1),
+    opacity .35s ease;
+}
+
+.tiles_v4 .story-panel.is-open {
+  transform: translate(-50%, 0);
+  opacity: 1;
+}
+
+/* Между историями — подпись «Следующая история» с тонкой линией */
+.reading__next {
+  margin: 0;
+  padding: 56px 32px 0;
+  border-top: 1px solid rgba(58, 58, 56, .18);
+  color: rgba(58, 58, 56, .55);
+  font: 500 11px/1.4 "YS Text", "Helvetica Neue", Arial, sans-serif;
+  letter-spacing: .08em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+/* на узком экране полоса во всю ширину, миниатюры под ней не видны */
+@media (max-width: 760px) {
+  .tiles_v4 .story-panel { width: 100vw; border-radius: 0; }
+  .tiles_v4.has-panel .tiles-grid .tile { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tiles_v4 .tile,
+  .tiles_v4 .tile__screen,
+  .tiles_v4 .story-panel { transition: none; }
+}

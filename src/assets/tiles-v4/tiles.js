@@ -1,0 +1,330 @@
+/*
+  Прототип «сеть плитками», v4. Страница /tilesv4/.
+  Общая часть (сеть, плитки, текст истории) — /assets/tiles/core.js; здесь раскладка и чтение.
+  Сделана из v3 без линий и поворота. Персоналий нет; есть одно окошко без истории — старый логотип «Яndex».
+
+  Главная — облако: плитки разного размера с большими промежутками лежат на пяти слоях глубины.
+  Дальний слой мельче, темнее и чуть размыт, ближний — сверху. Слои по-разному сдвигаются за курсором
+  (параллакс), по этому и читается глубина. Наведение ничего не гасит: «экран» плитки чуть съезжает
+  к курсору от своего центра.
+
+  Чтение — по нажатию на историю: все плитки гаснут и миниатюрами встают в колонки слева и справа
+  от полосы текста по центру. В полосе истории идут одна за другой: после выбранной — остальные
+  в случайном порядке, следующая подгружается, когда текст подходит к концу. Горит миниатюра той
+  истории, что сейчас читается. Нажатие на миниатюру начинает ленту с её истории.
+*/
+(function () {
+  "use strict";
+
+  var core = TilesCore({
+    /* панель core заполняется сразу после этого вызова — ленту собираем следом */
+    onSelect: function (id) {
+      Promise.resolve().then(function () { startReading(id); });
+    },
+  });
+
+  var grid = core.grid, h = core.h, narrow = core.narrow, panelBody = core.panelBody;
+  var data = JSON.parse(document.getElementById("net-data").textContent);
+
+  /* ---------- Плитки: истории из core и окошко с логотипом ---------- */
+
+  var items = core.nodes.map(function (n) { return { node: n, el: n.el, ratio: n.ratio }; });
+
+  if (data.logo) {
+    var logo = data.logo;
+    var el = h("div", "tile tile_logo");
+    el.setAttribute("role", "img");
+    el.setAttribute("aria-label", logo.label);
+    var screen = el.appendChild(h("span", "tile__screen"));
+    /* как в core.js: «экран» — картинка без чёрного поля со свечением, поле выходит за его края */
+    var pad = Math.min(logo.w, logo.h) * 0.15 / 1.3;
+    var sw = logo.w - 2 * pad, sh = logo.h - 2 * pad;
+    var img = h("img", "tile__image");
+    img.src = logo.src;
+    img.alt = "";
+    img.style.width = (logo.w / sw * 100).toFixed(3) + "%";
+    img.style.height = (logo.h / sh * 100).toFixed(3) + "%";
+    img.style.left = (-pad / sw * 100).toFixed(3) + "%";
+    img.style.top = (-pad / sh * 100).toFixed(3) + "%";
+    screen.appendChild(img);
+    screen.style.aspectRatio = (sw / sh).toFixed(4);
+    screen.appendChild(h("span", "tile__label", logo.label));
+    /* окошко без истории: нажатие на него ничего не открывает и не закрывает */
+    el.addEventListener("click", function (event) { event.stopPropagation(); });
+    items.push({ node: null, el: el, ratio: sw / sh });
+  }
+
+  /* ---------- Облако ---------- */
+
+  /* слои: 0 — ближний, 4 — дальний; во сколько раз плитка слоя меньше плитки ближнего */
+  var LAYER_SCALE = [1, 0.86, 0.74, 0.64, 0.55];
+  /* какую долю окна плитки занимают вместе */
+  var FILL = 0.28;
+  /* наименьший промежуток между плитками и отступ от края окна, px */
+  var MIN_GAP = 32;
+  var EDGE = 24;
+  /* сколько случайных мест пробует каждая плитка */
+  var TRIES = 60;
+
+  /* случайные числа с постоянным зерном: облако одинаковое при каждой загрузке */
+  function random(seed) {
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      var t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  /* слой и размер каждой плитки: слои поровну, вперемешку */
+  (function () {
+    var rnd = random(11);
+    var layers = items.map(function (_, i) { return i % LAYER_SCALE.length; });
+    for (var i = layers.length - 1; i > 0; i--) {
+      var j = Math.floor(rnd() * (i + 1)), t = layers[i];
+      layers[i] = layers[j]; layers[j] = t;
+    }
+    items.forEach(function (it, i) {
+      it.layer = layers[i];
+      it.k = (0.8 + rnd() * 0.5) * LAYER_SCALE[it.layer];
+      it.el.dataset.layer = it.layer;
+    });
+  })();
+
+  /* промежуток между прямоугольниками: наибольшее из расстояний по осям; меньше нуля — пересекаются */
+  function distance(a, b) {
+    var dx = Math.max(a.x - (b.x + b.w), b.x - (a.x + a.w));
+    var dy = Math.max(a.y - (b.y + b.h), b.y - (a.y + a.h));
+    return Math.max(dx, dy);
+  }
+
+  /* Крупные плитки ставятся первыми; каждая из TRIES случайных мест выбирает то, где до соседей
+     дальше всего. Если кому-то не хватило промежутка MIN_GAP, все плитки уменьшаются и раскладка
+     повторяется. */
+  function cloud(W, H) {
+    var area = items.reduce(function (sum, it) { return sum + it.k * it.k; }, 0);
+    var base = Math.sqrt(FILL * W * H / area);
+    var order = items.slice().sort(function (a, b) { return b.k - a.k; });
+    var result = null;
+    for (var attempt = 0; attempt < 20; attempt++) {
+      var rnd = random(7);
+      var placed = [], worst = Infinity;
+      order.forEach(function (it) {
+        var w = base * it.k * Math.sqrt(it.ratio), hh = base * it.k / Math.sqrt(it.ratio);
+        var best = null, bestScore = -Infinity;
+        for (var t = 0; t < TRIES; t++) {
+          var r = {
+            x: EDGE + rnd() * Math.max(0, W - 2 * EDGE - w),
+            y: EDGE + rnd() * Math.max(0, H - 2 * EDGE - hh),
+            w: w, h: hh,
+          };
+          var score = Infinity;
+          placed.forEach(function (p) { score = Math.min(score, distance(r, p.r)); });
+          if (score > bestScore) { bestScore = score; best = r; }
+        }
+        worst = Math.min(worst, bestScore);
+        placed.push({ it: it, r: best });
+      });
+      result = placed;
+      if (worst >= MIN_GAP) break;
+      base *= 0.93;
+    }
+    return result;
+  }
+
+  /* ---------- Миниатюры вокруг полосы текста ---------- */
+
+  /* ширина полосы текста и отступы миниатюр, px */
+  var STRIP = 680;
+  var SIDE_MIN = 120;
+  var THUMB_GAP = 10;
+  var THUMB_RATIO = 4 / 3;
+
+  function stripWidth(W) {
+    return narrow.matches ? W : Math.min(STRIP, W - 2 * SIDE_MIN);
+  }
+
+  /* Колонки слева и справа от полосы: число колонок — то, при котором миниатюры крупнее всего
+     и все помещаются в высоту окна. Миниатюра вписана в ячейку с сохранением пропорций. */
+  function thumbs(W, H) {
+    var strip = stripWidth(W);
+    var region = (W - strip) / 2 - 2 * EDGE;
+    var halves = [items.slice(0, Math.ceil(items.length / 2)), items.slice(Math.ceil(items.length / 2))];
+    var rows = halves[0].length;
+    var best = null;
+    for (var c = 1; c <= 6; c++) {
+      var r = Math.ceil(rows / c);
+      var cw = (region - (c - 1) * THUMB_GAP) / c;
+      var ch = cw / THUMB_RATIO;
+      var maxCh = (H - 2 * EDGE - (r - 1) * THUMB_GAP) / r;
+      if (ch > maxCh) { ch = maxCh; cw = ch * THUMB_RATIO; }
+      if (!best || cw > best.cw) best = { c: c, r: r, cw: cw, ch: ch };
+    }
+    var placed = [];
+    halves.forEach(function (list, side) {
+      var blockW = best.c * best.cw + (best.c - 1) * THUMB_GAP;
+      var blockH = best.r * best.ch + (best.r - 1) * THUMB_GAP;
+      /* блок прижат к полосе текста и стоит по центру по высоте */
+      var left = side === 0 ? (W - strip) / 2 - EDGE - blockW : (W + strip) / 2 + EDGE;
+      var top = (H - blockH) / 2;
+      list.forEach(function (it, i) {
+        var col = i % best.c, row = Math.floor(i / best.c);
+        /* слева колонки идут от полосы наружу, справа — тоже от полосы */
+        if (side === 0) col = best.c - 1 - col;
+        var w = Math.min(best.cw, best.ch * it.ratio), hh = w / it.ratio;
+        placed.push({
+          it: it,
+          r: {
+            x: left + col * (best.cw + THUMB_GAP) + (best.cw - w) / 2,
+            y: top + row * (best.ch + THUMB_GAP) + (best.ch - hh) / 2,
+            w: w, h: hh,
+          },
+        });
+      });
+    });
+    return placed;
+  }
+
+  /* ---------- Раскладка ---------- */
+
+  function place(list) {
+    list.forEach(function (p) {
+      var s = p.it.el.style;
+      s.width = p.r.w.toFixed(1) + "px";
+      s.setProperty("--x", p.r.x.toFixed(1) + "px");
+      s.setProperty("--y", p.r.y.toFixed(1) + "px");
+    });
+  }
+
+  var built = false;
+  function layout() {
+    if (!built) {
+      grid.textContent = "";
+      items.forEach(function (it) { grid.appendChild(it.el); });
+      built = true;
+    }
+    var W = document.documentElement.clientWidth, H = window.innerHeight;
+    document.body.style.setProperty("--strip", stripWidth(W) + "px");
+    /* на узком экране полоса во всю ширину, миниатюры прячутся под ней и стоят где были */
+    if (core.panelOpen() && narrow.matches) return;
+    place(core.panelOpen() ? thumbs(W, H) : cloud(W, H));
+    /* переезды плиток включаются после первой раскладки: при загрузке они не вылетают из угла */
+    if (!grid.classList.contains("is-ready")) {
+      requestAnimationFrame(function () { requestAnimationFrame(function () { grid.classList.add("is-ready"); }); });
+    }
+  }
+
+  /* ---------- Параллакс и сдвиг под курсором ---------- */
+
+  var still = window.matchMedia("(prefers-reduced-motion: reduce)");
+  /* насколько экран плитки съезжает к курсору: доля расстояния от центра и предел, px */
+  var DRIFT = 0.08;
+  var DRIFT_MAX = 10;
+
+  window.addEventListener("pointermove", function (event) {
+    if (still.matches) return;
+    var W = window.innerWidth, H = window.innerHeight;
+    grid.style.setProperty("--mx", ((event.clientX / W) * 2 - 1).toFixed(3));
+    grid.style.setProperty("--my", ((event.clientY / H) * 2 - 1).toFixed(3));
+  }, { passive: true });
+
+  items.forEach(function (it) {
+    var el = it.el;
+    el.addEventListener("pointermove", function (event) {
+      if (still.matches) return;
+      var box = el.getBoundingClientRect();
+      var dx = event.clientX - (box.left + box.width / 2), dy = event.clientY - (box.top + box.height / 2);
+      var clamp = function (v) { return Math.max(-DRIFT_MAX, Math.min(DRIFT_MAX, v * DRIFT)); };
+      el.style.setProperty("--hx", clamp(dx).toFixed(1) + "px");
+      el.style.setProperty("--hy", clamp(dy).toFixed(1) + "px");
+    });
+    el.addEventListener("pointerleave", function () {
+      el.style.setProperty("--hx", "0px");
+      el.style.setProperty("--hy", "0px");
+    });
+  });
+
+  /* ---------- Чтение: истории одна за другой ---------- */
+
+  var queue = [], current = null;
+
+  function shuffled(list) {
+    var a = list.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1)), t = a[i];
+      a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  function startReading(id) {
+    var first = id && core.stories.filter(function (s) { return s.id === id; })[0];
+    queue = [];
+    setCurrent(null);
+    if (!first) return;
+    /* core уже поставил в панель текст выбранной истории — оборачиваем его, как остальные */
+    var section = h("section", "reading__story");
+    section.dataset.id = first.id;
+    while (panelBody.firstChild) section.appendChild(panelBody.firstChild);
+    panelBody.appendChild(section);
+    queue = shuffled(core.stories.filter(function (s) { return s !== first; }));
+    setCurrent(first);
+    more();
+  }
+
+  function appendNext() {
+    var node = queue.shift();
+    if (!node) return false;
+    var section = h("section", "reading__story");
+    section.dataset.id = node.id;
+    section.appendChild(h("p", "reading__next", "Следующая история"));
+    section.appendChild(core.render(node));
+    panelBody.appendChild(section);
+    return true;
+  }
+
+  /* подгрузить следующую, когда до конца текста меньше экрана */
+  function more() {
+    var guard = 0;
+    while (core.panelOpen() && panelBody.scrollHeight - panelBody.scrollTop - panelBody.clientHeight < panelBody.clientHeight && guard++ < 5) {
+      if (!appendNext()) break;
+    }
+  }
+
+  function setCurrent(node) {
+    if (current === node) return;
+    if (current) current.el.classList.remove("is-current");
+    current = node;
+    if (current) current.el.classList.add("is-current");
+  }
+
+  /* читается та история, чей верх выше 40% высоты панели */
+  panelBody.addEventListener("scroll", function () {
+    /* панель закрывается — её прокрутка сбрасывается, это не чтение */
+    if (!core.panelOpen()) return;
+    more();
+    var line = panelBody.scrollTop + panelBody.clientHeight * 0.4;
+    var reading = null;
+    panelBody.querySelectorAll(".reading__story").forEach(function (section) {
+      if (section.offsetTop <= line) reading = section;
+    });
+    if (reading) setCurrent(core.stories.filter(function (s) { return s.id === reading.dataset.id; })[0] || null);
+  }, { passive: true });
+
+  /* в режиме чтения нажатие на миниатюру начинает ленту с её истории, а не закрывает панель */
+  grid.addEventListener("click", function (event) {
+    if (!core.panelOpen()) return;
+    var tile = event.target.closest(".tile");
+    var it = tile && items.filter(function (i) { return i.el === tile; })[0];
+    if (!it) return;
+    event.stopPropagation();
+    if (it.node) core.select(it.node.id);
+  }, true);
+
+  core.start(layout);
+  var resizeTimer;
+  window.addEventListener("resize", function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(layout, 150);
+  });
+})();
