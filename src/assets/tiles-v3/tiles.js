@@ -175,11 +175,25 @@
     return n.color;
   }
 
+  /* Почти незаметный переключатель линий в правом нижнем углу; выбор помнится между визитами */
+  var linesOn = localStorage.getItem("tiles-v3-lines") !== "off";
+  var toggle = h("button", "tiles-lines-toggle", "линии");
+  toggle.type = "button";
+  toggle.setAttribute("aria-pressed", String(linesOn));
+  toggle.addEventListener("click", function (event) {
+    event.stopPropagation();
+    linesOn = !linesOn;
+    toggle.setAttribute("aria-pressed", String(linesOn));
+    localStorage.setItem("tiles-v3-lines", linesOn ? "on" : "off");
+    if (!linesOn) lines.textContent = "";
+  });
+  document.body.appendChild(toggle);
+
   function connect(target) {
     Array.prototype.forEach.call(lines.querySelectorAll("path:not(.is-out)"), function (line) {
       line.setAttribute("class", "is-out");
     });
-    if (!target) return;
+    if (!target || !linesOn) return;
     var from = center(target);
     var el = target.el;
     var id = "tiles-mask-" + (++maskId);
