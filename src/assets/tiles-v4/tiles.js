@@ -14,6 +14,8 @@
   в стороны за края экрана, а выбранная остаётся миниатюрой слева от окна. История кончилась — окно
   уходит вверх, плитки возвращаются в облако: можно выбрать другую или листать дальше, снизу въедет
   следующая история (пока в случайном порядке). Всё движение привязано к прокрутке, а не ко времени.
+  История с видео («Первая реклама») открывается без окна: её плитка вырастает в ролик по центру экрана
+  и по прокрутке так же сжимается обратно.
 */
 (function () {
   "use strict";
@@ -212,11 +214,13 @@
   }
 
   function addSheet(node) {
-    var el = h("article", "reader__sheet");
-    el.appendChild(core.render(node));
+    /* у истории с видео вместо окна с текстом — пустое место в ленте: её плитка сама вырастает в ролик */
+    var video = node.story.video;
+    var el = h(video ? "div" : "article", video ? "reader__sheet reader__sheet_video" : "reader__sheet");
+    if (!video) el.appendChild(core.render(node));
     reader.appendChild(el);
     reader.appendChild(gap(false));
-    sheets.push({ node: node, el: el });
+    sheets.push({ node: node, el: el, video: video || null });
     queue = queue.filter(function (n) { return n !== node; });
   }
 
@@ -295,7 +299,13 @@
       var x = c.x, y = c.y, w = c.w;
       if (t > 0) {
         var tx, ty, tw;
-        if (best && it.node === best.s.node && !narrow.matches) {
+        if (best && best.s.video && it.node === best.s.node) {
+          /* история с видео: её плитка вырастает до ролика по центру экрана */
+          var vr = videoRect(W, H);
+          tw = vr.w;
+          tx = vr.x;
+          ty = vr.y + (vr.h - tw / it.ratio) / 2;
+        } else if (best && it.node === best.s.node && !narrow.matches) {
           /* миниатюра выбранной: слева от окна, держится у верха экрана, пока окно на экране */
           tw = Math.min(260, side - 2 * EDGE);
           var th = tw / it.ratio;
@@ -318,8 +328,44 @@
       it.el.classList.toggle("is-current", !!best && t > 0.5 && it.node === best.s.node);
     });
     if (bt > 0.02) hover(null);
+    showVideo(best && best.s.video && bt > 0.97 ? best.s.video : null, W, H);
     document.body.style.setProperty("--sheet", sw + "px");
     document.body.style.setProperty("--text", Math.min(TEXT, sw - 48) + "px");
+  }
+
+  /* ---------- Ролик ----------
+     Плитка истории с видео вырастает до ролика 16:9 по центру экрана; когда выросла совсем, поверх неё
+     появляется сам ролик (YouTube). Прокрутка дальше или назад — ролик убирается (и останавливается),
+     плитка сжимается обратно в облако. */
+  var VIDEO_MAX = 1280;
+  var videoBox = h("div", "reader__video");
+  document.body.appendChild(videoBox);
+  var videoNow = null;
+
+  function videoRect(W, H) {
+    var w = Math.min(VIDEO_MAX, W - 2 * EDGE, (H - 2 * EDGE) * 16 / 9), hh = w * 9 / 16;
+    return { x: (W - w) / 2, y: (H - hh) / 2, w: w, h: hh };
+  }
+
+  function showVideo(id, W, H) {
+    if (id) {
+      var r = videoRect(W, H);
+      videoBox.style.left = r.x + "px";
+      videoBox.style.top = r.y + "px";
+      videoBox.style.width = r.w + "px";
+      videoBox.style.height = r.h + "px";
+    }
+    if (id === videoNow) return;
+    videoNow = id;
+    videoBox.textContent = "";
+    videoBox.classList.toggle("is-shown", !!id);
+    if (!id) return;
+    var iframe = document.createElement("iframe");
+    iframe.src = "https://www.youtube-nocookie.com/embed/" + id + "?autoplay=1&rel=0&playsinline=1";
+    iframe.title = "Видео к истории";
+    iframe.allow = "autoplay; fullscreen; picture-in-picture";
+    iframe.allowFullscreen = true;
+    videoBox.appendChild(iframe);
   }
 
   var ticking = false;
