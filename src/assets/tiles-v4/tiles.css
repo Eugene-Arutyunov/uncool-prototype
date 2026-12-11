@@ -110,6 +110,11 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
   margin: 0;
   font: 500 44px/1 "YS Display", "YS Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
   letter-spacing: 0;
+  /* свечение как у заголовка вступления в v2 (intro.css), радиусы пересчитаны с 48 на 44 px */
+  text-shadow:
+    0 0 2.7px rgba(255, 255, 255, .78),
+    0 0 11px rgba(255, 255, 255, .65),
+    0 0 35.2px rgba(255, 255, 255, .585);
 }
 
 .reader__intro-text {
