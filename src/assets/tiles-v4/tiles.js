@@ -665,28 +665,34 @@
     if (event.key === "Escape" && !document.querySelector(".net-theatre")) closeReader();
   });
 
-  /* ---------- Бегунок «насыщенность и контраст» ----------
-     Середина — картинки как есть. Вправо — ярче цвет и жёстче контраст, влево — серее и мягче.
+  /* ---------- Бегунки «насыщенность» и «контраст» ----------
+     Середина — картинки как есть, края — от 0 до двойного значения (контраст — от 0,5 до 1,5).
      Мягче контраст здесь — через brightness, а не contrast(<1): так чёрное поле вокруг экрана
-     остаётся чёрным и не проступает серыми прямоугольниками. Значение помнится в браузере. */
-  var TUNE_KEY = "tilesv4-tune";
-  var tune = h("label", "tune");
-  tune.appendChild(h("span", "tune__label", "Насыщенность и контраст"));
-  var range = tune.appendChild(h("input", "tune__range"));
-  range.type = "range"; range.min = "0"; range.max = "100"; range.step = "1";
-  range.value = localStorage.getItem(TUNE_KEY) || "50";
+     остаётся чёрным и не проступает серыми прямоугольниками. Значения помнятся в браузере,
+     двойной клик по бегунку возвращает середину. */
+  var tune = h("div", "tune");
+  function slider(label, key) {
+    var row = tune.appendChild(h("label", "tune__row"));
+    row.appendChild(h("span", "tune__label", label));
+    var range = row.appendChild(h("input", "tune__range"));
+    range.type = "range"; range.min = "0"; range.max = "100"; range.step = "1";
+    range.value = localStorage.getItem(key) || "50";
+    range.addEventListener("input", function () {
+      applyTune();
+      try { localStorage.setItem(key, range.value); } catch (e) {}
+    });
+    range.addEventListener("dblclick", function () { range.value = "50"; range.dispatchEvent(new Event("input")); });
+    return range;
+  }
+  var satRange = slider("Насыщенность", "tilesv4-saturate");
+  var conRange = slider("Контраст", "tilesv4-contrast");
   document.body.appendChild(tune);
   function applyTune() {
-    var v = range.value / 50;                 /* 0..2, 1 — как есть */
-    var c = 1 + 0.5 * (v - 1);                /* 0.5..1.5 */
+    var v = satRange.value / 50;                    /* 0..2 */
+    var c = 1 + 0.5 * (conRange.value / 50 - 1);    /* 0.5..1.5 */
     grid.style.setProperty("--tune",
       "saturate(" + v.toFixed(2) + ") contrast(" + Math.max(1, c).toFixed(2) + ") brightness(" + Math.min(1, c).toFixed(2) + ")");
   }
-  range.addEventListener("input", function () {
-    applyTune();
-    try { localStorage.setItem(TUNE_KEY, range.value); } catch (e) {}
-  });
-  range.addEventListener("dblclick", function () { range.value = "50"; range.dispatchEvent(new Event("input")); });
   applyTune();
 
   core.start(layout);
