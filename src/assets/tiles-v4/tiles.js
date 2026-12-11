@@ -11,8 +11,7 @@
 
   Чтение — по прокрутке страницы, как в прототипе «История без попапа». Нажатие на плитку: под облаком
   встаёт её история, страница прокручивается к ней. Пока окно истории въезжает снизу, плитки разлетаются
-  в стороны за края экрана, а выбранная остаётся миниатюрой слева от окна; связанные с ней — мельче,
-  под ней и в поле справа (нажатие на такую ставит её историю следующей). История кончилась — окно
+  в стороны за края экрана, а выбранная остаётся миниатюрой слева от окна. История кончилась — окно
   уходит вверх, плитки возвращаются в облако: можно выбрать другую или листать дальше, снизу въедет
   следующая история (пока в случайном порядке). Всё движение привязано к прокрутке, а не ко времени.
 */
@@ -230,7 +229,7 @@
       queue = shuffled(core.stories);
     } else {
       var keep = 0;
-      sheets.forEach(function (s, i) { if (s.el.getBoundingClientRect().top < window.innerHeight / 2) keep = i + 1; });
+      sheets.forEach(function (s, i) { if (s.el.getBoundingClientRect().bottom < window.innerHeight / 2) keep = i + 1; });
       sheets.splice(keep).forEach(function (s) {
         var next = s.el.nextSibling;
         s.el.remove();
@@ -290,16 +289,18 @@
     var t = ease(bt);
     var sw = sheetWidth(W);
     var side = (W - sw) / 2;
-    var docked = best && !narrow.matches ? dock(best, W, H, side) : {};
     items.forEach(function (it) {
       var c = it.home;
       if (!c) return;
       var x = c.x, y = c.y, w = c.w;
-      var spot = it.node && docked[it.node.id];
       if (t > 0) {
         var tx, ty, tw;
-        if (spot) {
-          tx = spot.x; ty = spot.y; tw = spot.w;
+        if (best && it.node === best.s.node && !narrow.matches) {
+          /* миниатюра выбранной: слева от окна, держится у верха экрана, пока окно на экране */
+          tw = Math.min(260, side - 2 * EDGE);
+          var th = tw / it.ratio;
+          tx = side - EDGE - tw;
+          ty = Math.max(EDGE, Math.min(best.r.top + 72, best.r.bottom - th - EDGE));
         } else {
           /* остальные разлетаются: в ту сторону, где ближе край, и за него */
           var left = c.x + c.w / 2 < W / 2;
@@ -315,78 +316,10 @@
       st.setProperty("--y", y.toFixed(1) + "px");
       st.setProperty("--persp", (w * 5).toFixed(0) + "px");
       it.el.classList.toggle("is-current", !!best && t > 0.5 && it.node === best.s.node);
-      it.el.classList.toggle("is-docked", !!spot && t > 0.5);
     });
     if (bt > 0.02) hover(null);
     document.body.style.setProperty("--sheet", sw + "px");
     document.body.style.setProperty("--text", Math.min(TEXT, sw - 48) + "px");
-  }
-
-  /* Связанные истории — как в core: с общим героем, событием или технологией. Сначала те,
-     с которыми общего больше. */
-  var relatedCache = {};
-  function relatedOf(node) {
-    if (relatedCache[node.id]) return relatedCache[node.id];
-    var score = {};
-    node.links.forEach(function (l) {
-      l.node.links.forEach(function (l2) {
-        if (l2.node !== node && l2.node.type === "story") score[l2.node.id] = (score[l2.node.id] || 0) + 1;
-      });
-    });
-    var list = core.stories.filter(function (s) { return score[s.id]; })
-      .sort(function (a, b) { return score[b.id] - score[a.id] || a.year - b.year; });
-    return (relatedCache[node.id] = list);
-  }
-
-  /* Где стоят миниатюры при открытой истории: выбранная — слева от окна, у верха экрана, пока окно
-     на экране; под ней и в поле справа — связанные, мельче. Размер связанных — наибольший, при котором
-     все они помещаются в оба поля. Миниатюра вписана в ячейку 4:3 с сохранением пропорций. */
-  var DOCK_GAP = 10;
-  function dock(best, W, H, side) {
-    var spots = {};
-    var node = best.s.node;
-    var main = items.filter(function (it) { return it.node === node; })[0];
-    var R = side - 2 * EDGE;
-    if (!main || R < 40) return spots;
-    var mw = Math.min(260, R), mh = mw / main.ratio;
-    var top = Math.max(EDGE, Math.min(best.r.top + 72, best.r.bottom - mh - EDGE));
-    spots[node.id] = { x: side - EDGE - mw, y: top, w: mw };
-
-    var rel = relatedOf(node);
-    if (!rel.length) return spots;
-    /* поля: слева — под выбранной, справа — во всю высоту, от верха окна */
-    var areas = [
-      { x0: EDGE, y0: top + mh + 2 * DOCK_GAP, y1: H - EDGE, side: "left" },
-      { x0: side + best.r.width + EDGE, y0: top, y1: H - EDGE, side: "right" },
-    ];
-    function capacity(cw) {
-      var ch = cw * 3 / 4;
-      var cols = Math.max(0, Math.floor((R + DOCK_GAP) / (cw + DOCK_GAP)));
-      return areas.map(function (a) {
-        var rows = Math.max(0, Math.floor((a.y1 - a.y0 + DOCK_GAP) / (ch + DOCK_GAP)));
-        return { cols: cols, rows: rows, n: cols * rows, ch: ch };
-      });
-    }
-    var cw = Math.min(mw * 0.7, R), caps;
-    for (; cw > 24; cw -= 2) {
-      caps = capacity(cw);
-      if (caps[0].n + caps[1].n >= rel.length) break;
-    }
-    caps = capacity(cw);
-    var k = 0;
-    areas.forEach(function (a, ai) {
-      var cap = caps[ai];
-      for (var i = 0; i < cap.n && k < rel.length; i++, k++) {
-        var it = items.filter(function (m) { return m.node === rel[k]; })[0];
-        if (!it) continue;
-        var col = i % cap.cols, row = Math.floor(i / cap.cols);
-        /* слева колонки идут от окна наружу, справа — тоже от окна */
-        var cx = a.side === "left" ? side - EDGE - (col + 1) * cw - col * DOCK_GAP : a.x0 + col * (cw + DOCK_GAP);
-        var w = Math.min(cw, cap.ch * it.ratio), hh = w / it.ratio;
-        spots[it.node.id] = { x: cx + (cw - w) / 2, y: a.y0 + row * (cap.ch + DOCK_GAP) + (cap.ch - hh) / 2, w: w };
-      }
-    });
-    return spots;
   }
 
   var ticking = false;
@@ -516,13 +449,7 @@
     if (event.target.closest(".reader__sheet, .reader__close, .net-theatre")) return;
     event.stopPropagation();
     event.preventDefault();
-    if (!cloudShown()) {
-      /* при открытой истории нажатие на миниатюру связанной ставит её следующей и едет к ней */
-      var tile = event.target.closest(".tile.is-docked:not(.is-current)");
-      var docked = tile && items.filter(function (m) { return m.el === tile; })[0];
-      if (docked && docked.node) open(docked.node);
-      return;
-    }
+    if (!cloudShown()) return;
     var it = nearest(event.clientX, event.clientY);
     if (it && it.node) open(it.node);
   }, true);
