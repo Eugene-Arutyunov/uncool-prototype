@@ -47,8 +47,9 @@
 .tiles_v4 .tile[data-layer="2"] { z-index: 3; --par: 8; }
 .tiles_v4 .tile[data-layer="3"] { z-index: 2; --par: 5; }
 .tiles_v4 .tile[data-layer="4"] { z-index: 1; --par: 3; }
-/* миниатюра читаемой истории — поверх всех */
-.tiles_v4 .tile.is-current { z-index: 6; }
+/* миниатюры у открытой истории — поверх разлетающихся */
+.tiles_v4 .tile.is-docked { z-index: 6; }
+.tiles_v4 .tile.is-current { cursor: default; }
 
 /* Сдвигается и поворачивается «экран» внутри плитки. Поворот к наведённой плитке — как в v3:
    перспектива у каждой плитки своя, от её ширины, чтобы плитки разного размера поворачивались одинаково. */
@@ -75,7 +76,8 @@
 /* подпись — у наведённой плитки (ближайшей к курсору), а не только под самим курсором */
 .tiles_v4 .tile .tile__label,
 .tiles_v4 .tile.is-focus .tile__label { opacity: 0; }
-.tiles_v4 .tile.is-hover .tile__label { opacity: 1; }
+.tiles_v4 .tile.is-hover .tile__label,
+.tiles_v4 .tile.is-docked:not(.is-current):hover .tile__label { opacity: 1; }
 
 /* ---------- Лента историй ---------- */
 
