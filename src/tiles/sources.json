@@ -17,7 +17,7 @@
  "stantsiya-razbor": "прислано вручную (Яндекс Станция в разборке), вырезана с фона на чёрное, обработано glow_screen.py",
  "direkt-slon": "слон (Isolated Elephant.jpg, Wikimedia Commons, CC BY-SA 4.0): https://commons.wikimedia.org/wiki/File:Isolated_Elephant.jpg — вырезан на чёрное, обработано glow_screen.py",
  "random-coffee-kruzhka": "кружка кофе (Coffee - Massachusetts.jpg, Wikimedia Commons, CC0): https://commons.wikimedia.org/wiki/File:Coffee_-_Massachusetts.jpg — вырезана на чёрное, обработано glow_screen.py",
- "shad-figury": "прислано вручную (треугольник, круг, квадрат), обрезано, белый фон оставлен — иначе чёрный квадрат пропадает, обработано glow_screen.py",
+ "shad-lektsiya": "прислано вручную (лекция в ШАД, преподаватель у доски), фото целиком, обработано glow_screen.py",
  "rover-3d": "/assets/stories/rovery.jpg — ровер вырезан с фона на чёрное, обработано glow_screen.py",
  "wifi-tarelka": "прислано вручную (наклейка Яндекс WiFi), фрагмент с тарелкой и «Приятного интернета!», увеличен в 4 раза, обработано glow_screen.py с --bloom 0.4 --threshold 200, чтобы читалась надпись",
  "samokat-3d": "/assets/stories/samokaty.jpg — самокат вырезан с фона на чёрное, обработано glow_screen.py",
