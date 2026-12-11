@@ -183,11 +183,6 @@
   var reader = h("div", "reader");
   reader.setAttribute("aria-label", "Истории");
   document.body.appendChild(reader);
-  var closeButton = h("button", "reader__close", "×");
-  closeButton.type = "button";
-  closeButton.setAttribute("aria-label", "Закрыть истории");
-  closeButton.addEventListener("click", function (event) { event.stopPropagation(); closeReader(); });
-  document.body.appendChild(closeButton);
 
   var NEXT_MARK = '<svg class="reader__next" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">' +
     '<circle cx="12" cy="12" r="11.5"/><path d="M12 7v10M8 13l4 4 4-4"/></svg>';
@@ -340,9 +335,9 @@
      Плитка истории с видео вырастает до ролика 16:9 по центру экрана; когда выросла совсем, поверх неё
      появляется сам ролик (YouTube). Прокрутка дальше или назад — ролик убирается (и останавливается),
      плитка сжимается обратно в облако. */
-  /* ролик — 55% наибольшего, что влезает в экран (по ширине и высоте), и не шире VIDEO_MAX */
-  var VIDEO_MAX = 704;
-  var VIDEO_SHARE = 0.55;
+  /* ролик — 66% наибольшего, что влезает в экран (по ширине и высоте), и не шире VIDEO_MAX */
+  var VIDEO_MAX = 845;
+  var VIDEO_SHARE = 0.66;
   var videoBox = h("div", "reader__video");
   document.body.appendChild(videoBox);
   /* под роликом — описание истории из Notion (поле «О чём история»), белым по чёрному */
@@ -497,7 +492,7 @@
       grid.style.setProperty("--my", ((event.clientY / window.innerHeight) * 2 - 1).toFixed(3));
     }
     /* над окном истории или кнопкой — не облако */
-    var over = event.target.closest && event.target.closest(".reader__sheet, .reader__close");
+    var over = event.target.closest && event.target.closest(".reader__sheet, .reader__video, .reader__caption");
     if (!cloudShown() || over) { hover(null); return; }
     hover(nearest(event.clientX, event.clientY), event.clientX, event.clientY);
   }, { passive: true });
@@ -506,10 +501,11 @@
   /* Нажатия разбирает v4 сам (в фазе перехвата, до core): по плиткам и по облаку — открыть
      наведённую историю; по окну истории — ничего. */
   document.addEventListener("click", function (event) {
-    if (event.target.closest(".reader__sheet, .reader__close, .net-theatre")) return;
+    if (event.target.closest(".reader__sheet, .reader__video, .reader__caption, .net-theatre")) return;
     event.stopPropagation();
     event.preventDefault();
-    if (!cloudShown()) return;
+    /* открыта история или ролик: нажатие на чёрное поле вокруг закрывает ленту (крестика нет) */
+    if (!cloudShown()) { closeReader(); return; }
     var it = nearest(event.clientX, event.clientY);
     if (it && it.node) open(it.node);
   }, true);
