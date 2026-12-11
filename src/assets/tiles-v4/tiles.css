@@ -111,6 +111,11 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
   border-radius: 6px;
   overflow: hidden;
   background: #000;
+  /* свечение по краям — как у окна истории и плиток: три слоя размытия */
+  box-shadow:
+    0 0 2px rgba(255, 255, 255, .6),
+    0 0 8px rgba(255, 255, 255, .4),
+    0 0 26px rgba(255, 255, 255, .3);
   opacity: 0;
   visibility: hidden;
   transition: opacity .3s ease, visibility 0s .3s;
@@ -131,7 +136,6 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
   color: rgba(255, 255, 255, .85);
   font: 16px/23px "YS Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
   letter-spacing: .01em;
-  pointer-events: none;
   opacity: 0;
   visibility: hidden;
   transition: opacity .3s ease, visibility 0s .3s;
@@ -185,25 +189,6 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
   color: rgba(255, 255, 255, .45);
 }
 
-.reader__close {
-  position: fixed;
-  top: 14px;
-  right: 16px;
-  z-index: 6;
-  display: none;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: rgba(241, 240, 236, .9);
-  color: #3a3a38;
-  font: 28px/1 "YS Text", sans-serif;
-  cursor: pointer;
-}
-
-.tiles_v4.is-reading .reader__close { display: block; }
-.reader__close:hover { background: #e4e2dc; }
 
 @media (max-width: 760px) {
   .reader__sheet { border-radius: 0; }
