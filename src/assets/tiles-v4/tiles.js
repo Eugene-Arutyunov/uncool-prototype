@@ -9,7 +9,9 @@
   за курсором (параллакс). Зоны наведения без зазоров: курсор всегда «на» ближайшей плитке. Эта плитка
   чуть съезжает к курсору, остальные поворачиваются к ней, как в v3.
 
-  В центре облака всегда стоит плитка-вступление (значок Яндекса); её текст — первый в ленте.
+  В центре облака всегда стоит плитка-вступление (маленький значок Яндекса с увеличенным промежутком
+  вокруг); её текст — первый в ленте. Пока он на экране, плитки не улетают, а обтекают колонку текста
+  по полям слева и справа и потом возвращаются.
 
   Чтение — по прокрутке страницы, как в прототипе «История без попапа». Листать можно сразу с главной:
   первым въедет вступление, дальше истории. Нажатие на плитку: следующей в ленте встаёт её история,
@@ -87,7 +89,10 @@
     items.push({ node: introNode, el: introTile.el, ratio: introTile.ratio, center: true });
   }
   /* размер плитки-вступления относительно плитки ближнего слоя обычного размера */
-  var INTRO_SCALE = 1.25;
+  var INTRO_SCALE = 0.3125;
+  /* насколько промежуток вокруг плитки-вступления больше, чем между остальными, px: раскладка
+     добивается одинакового наименьшего промежутка g, вокруг вступления выходит g + CENTER_EXTRA ≈ 2g */
+  var CENTER_EXTRA = 40;
 
   /* ---------- Облако ---------- */
 
@@ -161,7 +166,9 @@
           w: w, h: hh,
         };
         var score = Infinity;
-        for (var i = 0; i < placed.length; i++) score = Math.min(score, distance(r, placed[i].r));
+        for (var i = 0; i < placed.length; i++) {
+          score = Math.min(score, distance(r, placed[i].r) - (placed[i].it.center ? CENTER_EXTRA : 0));
+        }
         if (score > bestScore) { bestScore = score; best = r; }
       }
       worst = Math.min(worst, bestScore);
@@ -201,6 +208,11 @@
      наименьшее место слева под миниатюру, px */
   var SHEET = 1100;
   var TEXT = 640;
+  /* обтекание текста вступления: зазор от колонки текста, наименьшая ширина поля, во сколько раз
+     плитки мельче, px */
+  var FLOW_PAD = 32;
+  var FLOW_MIN_BAND = 80;
+  var FLOW_SCALE = 0.65;
   /* длина строки текста в истории — как max-width в story.css */
   var STORY_LINE = 520;
   var SIDE_MIN = 180;
@@ -333,6 +345,15 @@
     var t = ease(bt);
     var sw = sheetWidth(W);
     var side = (W - sw) / 2;
+    /* Вступление: плитки не улетают, а обтекают колонку текста — уходят в поля слева и справа от неё,
+       сохраняя порядок по горизонтали и свою высоту на экране, и становятся мельче (могут чуть наезжать
+       друг на друга). Если полей почти нет (узкий экран) — разлетаются, как у историй. */
+    var flow = null;
+    if (best && best.s.node === introNode) {
+      var column = Math.min(TEXT, sw - 48);
+      var zoneL = (W - column) / 2 - FLOW_PAD, zoneR = (W + column) / 2 + FLOW_PAD;
+      if (zoneL - EDGE >= FLOW_MIN_BAND) flow = { l: zoneL, r: zoneR, band: zoneL - EDGE };
+    }
     items.forEach(function (it) {
       var c = it.home;
       if (!c) return;
@@ -347,6 +368,14 @@
           ty = vr.y + (vr.h - tw / it.ratio) / 2;
           /* выросшая плитка гаснет, и на её месте проявляется ролик */
           fade = 1 - clamp01((t - 0.8) / 0.17);
+        } else if (flow) {
+          var cx = c.x + c.w / 2, isLeft = cx < W / 2;
+          /* доля пути от края экрана до середины — та же доля поля от края до колонки текста */
+          var share = isLeft ? cx / (W / 2) : (W - cx) / (W / 2);
+          tw = Math.min(c.w * FLOW_SCALE, flow.band * 0.6);
+          var along = EDGE + share * (flow.band - tw);
+          tx = isLeft ? along : W - along - tw;
+          ty = Math.max(EDGE, Math.min(H - EDGE - tw / it.ratio, c.y + (c.h - tw / it.ratio) / 2));
         } else if (best && it.node === best.s.node && !narrow.matches) {
           /* миниатюра выбранной: слева от окна, держится у верха экрана, пока окно на экране */
           tw = Math.min(260, side - 2 * EDGE);
