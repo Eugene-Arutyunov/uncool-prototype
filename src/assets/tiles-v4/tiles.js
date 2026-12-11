@@ -222,11 +222,13 @@
      наименьшее место слева под миниатюру, px */
   var SHEET = 1100;
   var TEXT = 640;
-  /* обтекание текста вступления: зазор от колонки текста, наименьшая ширина поля, во сколько раз
-     плитки мельче, px */
+  /* обтекание текста вступления: невидимая плашка = текст + FLOW_PAD; плитки начинают отъезжать
+     за FLOW_REACH до неё (скруглённый «нос»), у плашки становятся мельче до FLOW_SCALE;
+     если поле сбоку уже FLOW_MIN_BAND — обтекания нет, плитки разлетаются, как у историй, px */
   var FLOW_PAD = 32;
-  var FLOW_MIN_BAND = 80;
-  var FLOW_SCALE = 0.65;
+  var FLOW_REACH = 160;
+  var FLOW_SCALE = 0.8;
+  var FLOW_MIN_BAND = 120;
   /* длина строки текста в истории — как max-width в story.css */
   var STORY_LINE = 520;
   var SIDE_MIN = 180;
@@ -272,7 +274,7 @@
       body.appendChild(h("p", "reader__intro-text", INTRO_TEXT));
       reader.appendChild(intro);
       reader.appendChild(gap(false));
-      sheets.push({ node: node, el: intro, video: null });
+      sheets.push({ node: node, el: intro, video: null, text: [body.firstChild, body.lastChild] });
       queue = queue.filter(function (n) { return n !== node; });
       return;
     }
@@ -343,6 +345,66 @@
 
   var reading = { t: 0, sheet: null };
 
+  /* Обтекание: текст вступления — невидимая плашка box, которая едет вверх по прокрутке. Плитки стоят на
+     своих местах, пока плашка их не коснётся; тогда плитка съезжает вбок — в ту сторону, где её центр, —
+     ровно настолько, чтобы не задеть плашку, и чуть уменьшается. Сила сдвига растёт плавно за FLOW_REACH
+     до касания, поэтому плитки объезжают плашку по скруглённой траектории и возвращаются за ней.
+     Задетые соседи отодвигаются дальше наружу, чтобы не громоздиться друг на друга. */
+  function flowAround(W, H, box) {
+    var mid = (box.l + box.r) / 2;
+    var P = items.map(function (it) {
+      var c = it.home;
+      if (!c) return null;
+      var o = Math.min(c.y + c.h, box.b) - Math.max(c.y, box.t);
+      var s = ease(clamp01((o + FLOW_REACH) / FLOW_REACH));
+      var w = c.w * lerp(1, FLOW_SCALE, s), hh = w / it.ratio;
+      var x = c.x + (c.w - w) / 2, y = c.y + (c.h - hh) / 2;
+      var side = c.x + c.w / 2 < mid ? -1 : 1;
+      if (s > 0) {
+        if (side < 0 && x + w > box.l) x -= (x + w - box.l) * s;
+        if (side > 0 && x < box.r) x += (box.r - x) * s;
+      }
+      return { x: x, y: y, w: w, h: hh, side: side, s: s };
+    });
+    var live = P.filter(Boolean);
+    for (var iter = 0; iter < 6; iter++) {
+      for (var i = 0; i < live.length; i++) for (var j = 0; j < live.length; j++) {
+        var p = live[i], q = live[j];
+        if (i === j || p.side !== q.side || p.s === 0) continue;
+        /* q — дальше от плашки, чем p: если p на него наехал, q отодвигается наружу */
+        var pIn = p.side < 0 ? p.x + p.w : -p.x, qIn = q.side < 0 ? q.x + q.w : -q.x;
+        if (qIn > pIn) continue;
+        var ox = Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x);
+        var oy = Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y);
+        if (ox <= OVERLAP || oy <= OVERLAP) continue;
+        q.x += q.side * (ox - OVERLAP);
+        q.s = Math.max(q.s, p.s * 0.9);
+      }
+    }
+    live.forEach(function (p) { p.x = Math.max(EDGE, Math.min(W - EDGE - p.w, p.x)); });
+    /* у края экрана места вбок нет — оставшиеся наезды разводим по вертикали */
+    for (iter = 0; iter < 6; iter++) {
+      for (i = 0; i < live.length; i++) for (j = i + 1; j < live.length; j++) {
+        p = live[i]; q = live[j];
+        if (p.s === 0 && q.s === 0) continue;
+        ox = Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x);
+        oy = Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y);
+        if (ox <= OVERLAP || oy <= OVERLAP) continue;
+        var d = (oy - OVERLAP) / 2, up = p.y + p.h / 2 < q.y + q.h / 2 ? -1 : 1;
+        p.y += up * d; q.y -= up * d;
+      }
+    }
+    live.forEach(function (p) {
+      p.y = Math.max(EDGE, Math.min(H - EDGE - p.h, p.y));
+      /* вертикальный сдвиг мог снова завести плитку на плашку — выталкиваем вбок ещё раз */
+      if (p.y < box.b && p.y + p.h > box.t) {
+        if (p.side < 0) p.x = Math.min(p.x, box.l - p.w);
+        else p.x = Math.max(p.x, box.r);
+      }
+    });
+    return P;
+  }
+
   function frame() {
     var W = document.documentElement.clientWidth, H = window.innerHeight;
     var best = null, bt = 0;
@@ -362,17 +424,24 @@
     /* Вступление: плитки не улетают, а обтекают колонку текста — уходят в поля слева и справа от неё,
        сохраняя порядок по горизонтали и свою высоту на экране, и становятся мельче (могут чуть наезжать
        друг на друга). Если полей почти нет (узкий экран) — разлетаются, как у историй. */
-    var flow = null;
-    if (best && best.s.node === introNode) {
-      var column = Math.min(TEXT, sw - 48);
-      var zoneL = (W - column) / 2 - FLOW_PAD, zoneR = (W + column) / 2 + FLOW_PAD;
-      if (zoneL - EDGE >= FLOW_MIN_BAND) flow = { l: zoneL, r: zoneR, band: zoneL - EDGE };
+    var around = null;
+    if (!best || best.s.node === introNode) {
+      var is = sheets.filter(function (s) { return s.text; })[0];
+      if (is) {
+        var a = is.text[0].getBoundingClientRect(), b = is.text[1].getBoundingClientRect();
+        var box = { l: Math.min(a.left, b.left) - FLOW_PAD, r: Math.max(a.right, b.right) + FLOW_PAD,
+          t: a.top - FLOW_PAD, b: b.bottom + FLOW_PAD };
+        if (Math.min(box.l, W - box.r) - EDGE >= FLOW_MIN_BAND &&
+          box.b > -FLOW_REACH && box.t < H + FLOW_REACH) around = flowAround(W, H, box);
+      }
     }
-    items.forEach(function (it) {
+    items.forEach(function (it, idx) {
       var c = it.home;
       if (!c) return;
       var x = c.x, y = c.y, w = c.w, fade = 1;
-      if (t > 0) {
+      if (around) {
+        x = around[idx].x; y = around[idx].y; w = around[idx].w;
+      } else if (t > 0) {
         var tx, ty, tw;
         if (best && best.s.video && it.node === best.s.node) {
           /* история с видео: её плитка вырастает до ролика по центру экрана */
@@ -382,15 +451,7 @@
           ty = vr.y + (vr.h - tw / it.ratio) / 2;
           /* выросшая плитка гаснет, и на её месте проявляется ролик */
           fade = 1 - clamp01((t - 0.8) / 0.17);
-        } else if (flow) {
-          var cx = c.x + c.w / 2, isLeft = cx < W / 2;
-          /* доля пути от края экрана до середины — та же доля поля от края до колонки текста */
-          var share = isLeft ? cx / (W / 2) : (W - cx) / (W / 2);
-          tw = Math.min(c.w * FLOW_SCALE, flow.band * 0.6);
-          var along = EDGE + share * (flow.band - tw);
-          tx = isLeft ? along : W - along - tw;
-          ty = Math.max(EDGE, Math.min(H - EDGE - tw / it.ratio, c.y + (c.h - tw / it.ratio) / 2));
-        } else if (best && it.node === best.s.node && !narrow.matches) {
+        } else if (best && it.node === best.s.node && !narrow.matches && it.node !== introNode) {
           /* миниатюра выбранной: слева от окна, держится у верха экрана, пока окно на экране */
           tw = Math.min(260, side - 2 * EDGE);
           var th = tw / it.ratio;
