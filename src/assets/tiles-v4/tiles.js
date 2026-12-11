@@ -1,29 +1,43 @@
 /*
   Прототип «сеть плитками», v4. Страница /tilesv4/.
-  Общая часть (сеть, плитки, текст истории) — /assets/tiles/core.js; здесь раскладка и чтение.
+  Общая часть (сеть, плитки, текст истории) — /assets/tiles/core.js; здесь облако и чтение.
   Сделана из v3 без линий. Персоналий нет; есть одно окошко без истории — старый логотип «Яndex».
+  Выезжающую панель core v4 не использует: истории идут прямо по прокрутке страницы.
 
   Главная — облако: плитки разного размера с большими промежутками лежат на пяти слоях глубины.
-  Дальний слой мельче и темнее, ближний — сверху. Слои по-разному сдвигаются за курсором
-  (параллакс), по этому и читается глубина. Наведение ничего не гасит: «экран» плитки чуть съезжает
-  к курсору от своего центра.
+  Яркость у всех одна; дальний слой мельче, ближний лежит сверху. Слои по-разному сдвигаются
+  за курсором (параллакс). Зоны наведения без зазоров: курсор всегда «на» ближайшей плитке. Эта плитка
+  чуть съезжает к курсору, остальные поворачиваются к ней, как в v3.
 
-  Чтение — по нажатию на историю: все плитки гаснут и миниатюрами встают в колонки слева и справа
-  от полосы текста по центру. В полосе истории идут одна за другой: после выбранной — остальные
-  в случайном порядке, следующая подгружается, когда текст подходит к концу. Горит миниатюра той
-  истории, что сейчас читается. Нажатие на миниатюру начинает ленту с её истории.
+  Чтение — по прокрутке страницы, как в прототипе «История без попапа». Нажатие на плитку: под облаком
+  встаёт её история, страница прокручивается к ней. Пока окно истории въезжает снизу, плитки разлетаются
+  в стороны за края экрана, а выбранная остаётся миниатюрой слева от окна. История кончилась — окно
+  уходит вверх, плитки возвращаются в облако: можно выбрать другую или листать дальше, снизу въедет
+  следующая история (пока в случайном порядке). Всё движение привязано к прокрутке, а не ко времени.
 */
 (function () {
   "use strict";
 
+  /* id истории из адреса забираем до запуска core, иначе core откроет свою панель */
+  var startId = location.hash.length > 1 ? decodeURIComponent(location.hash.slice(1)) : null;
+  if (startId) history.replaceState(null, "", location.pathname);
+
+  /* Ссылки на другие истории внутри текста выбирают историю через core — открываем её в ленте,
+     а выбор core сразу снимаем: его панель в v4 не показывается */
+  var resetting = false;
   var core = TilesCore({
-    /* панель core заполняется сразу после этого вызова — ленту собираем следом */
     onSelect: function (id) {
-      Promise.resolve().then(function () { startReading(id); });
+      if (!id || resetting) return;
+      Promise.resolve().then(function () {
+        resetting = true;
+        core.select(null);
+        resetting = false;
+        var node = core.stories.filter(function (s) { return s.id === id; })[0];
+        if (node) open(node);
+      });
     },
   });
-
-  var grid = core.grid, h = core.h, narrow = core.narrow, panelBody = core.panelBody;
+  var grid = core.grid, h = core.h, narrow = core.narrow;
   var data = JSON.parse(document.getElementById("net-data").textContent);
 
   /* ---------- Плитки: истории из core и окошко с логотипом ---------- */
@@ -151,77 +165,173 @@
     return result.placed;
   }
 
-  /* ---------- Миниатюры вокруг полосы текста ---------- */
 
-  /* ширина полосы текста и отступы миниатюр, px */
-  var STRIP = 680;
-  var SIDE_MIN = 120;
-  var THUMB_GAP = 10;
-  var THUMB_RATIO = 4 / 3;
+  /* ---------- Чтение: лента по прокрутке страницы ----------
+     В ленте по очереди: экран облака (пустой промежуток, сквозь него видно плитки), окно истории,
+     снова экран облака и так далее. Плитки лежат в фиксированном слое под лентой. */
 
-  function stripWidth(W) {
-    return narrow.matches ? W : Math.min(STRIP, W - 2 * SIDE_MIN);
-  }
+  /* окно истории: наибольшая ширина, колонка текста внутри (поля по бокам — под будущие элементы),
+     наименьшее место слева под миниатюру, px */
+  var SHEET = 1100;
+  var TEXT = 640;
+  var SIDE_MIN = 180;
+  /* высота экрана облака между историями — больше окна, чтобы облако успевало собраться целиком */
+  var GAP_VH = 140;
 
-  /* Колонки слева и справа от полосы: число колонок — то, при котором миниатюры крупнее всего
-     и все помещаются в высоту окна. Миниатюра вписана в ячейку с сохранением пропорций. */
-  function thumbs(W, H) {
-    var strip = stripWidth(W);
-    var region = (W - strip) / 2 - 2 * EDGE;
-    var halves = [items.slice(0, Math.ceil(items.length / 2)), items.slice(Math.ceil(items.length / 2))];
-    var rows = halves[0].length;
-    var best = null;
-    for (var c = 1; c <= 6; c++) {
-      var r = Math.ceil(rows / c);
-      var cw = (region - (c - 1) * THUMB_GAP) / c;
-      var ch = cw / THUMB_RATIO;
-      var maxCh = (H - 2 * EDGE - (r - 1) * THUMB_GAP) / r;
-      if (ch > maxCh) { ch = maxCh; cw = ch * THUMB_RATIO; }
-      if (!best || cw > best.cw) best = { c: c, r: r, cw: cw, ch: ch };
+  var reader = h("div", "reader");
+  reader.setAttribute("aria-label", "Истории");
+  document.body.appendChild(reader);
+  var closeButton = h("button", "reader__close", "×");
+  closeButton.type = "button";
+  closeButton.setAttribute("aria-label", "Закрыть истории");
+  closeButton.addEventListener("click", function (event) { event.stopPropagation(); closeReader(); });
+  document.body.appendChild(closeButton);
+
+  var NEXT_MARK = '<svg class="reader__next" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">' +
+    '<circle cx="12" cy="12" r="11.5"/><path d="M12 7v10M8 13l4 4 4-4"/></svg>';
+
+  var sheets = [];   /* окна историй в ленте: {node, el} */
+  var queue = [];    /* истории, которые ещё не показывались, в случайном порядке */
+
+  function shuffled(list) {
+    var a = list.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1)), t = a[i];
+      a[i] = a[j]; a[j] = t;
     }
-    var placed = [];
-    halves.forEach(function (list, side) {
-      var blockW = best.c * best.cw + (best.c - 1) * THUMB_GAP;
-      var blockH = best.r * best.ch + (best.r - 1) * THUMB_GAP;
-      /* блок прижат к полосе текста и стоит по центру по высоте */
-      var left = side === 0 ? (W - strip) / 2 - EDGE - blockW : (W + strip) / 2 + EDGE;
-      var top = (H - blockH) / 2;
-      list.forEach(function (it, i) {
-        var col = i % best.c, row = Math.floor(i / best.c);
-        /* слева колонки идут от полосы наружу, справа — тоже от полосы */
-        if (side === 0) col = best.c - 1 - col;
-        var w = Math.min(best.cw, best.ch * it.ratio), hh = w / it.ratio;
-        placed.push({
-          it: it,
-          r: {
-            x: left + col * (best.cw + THUMB_GAP) + (best.cw - w) / 2,
-            y: top + row * (best.ch + THUMB_GAP) + (best.ch - hh) / 2,
-            w: w, h: hh,
-          },
-        });
+    return a;
+  }
+
+  function sheetWidth(W) { return narrow.matches ? W : Math.min(SHEET, W - 2 * SIDE_MIN); }
+
+  /* экран облака: пустой, со стрелкой вниз у нижнего края */
+  function gap(first) {
+    var el = h("div", first ? "reader__gap reader__gap_first" : "reader__gap");
+    if (!first) el.insertAdjacentHTML("beforeend", NEXT_MARK);
+    return el;
+  }
+
+  function addSheet(node) {
+    var el = h("article", "reader__sheet");
+    el.appendChild(core.render(node));
+    reader.appendChild(el);
+    reader.appendChild(gap(false));
+    sheets.push({ node: node, el: el });
+    queue = queue.filter(function (n) { return n !== node; });
+  }
+
+  /* Нажатие на историю. Если лента ещё не начата — начинается с неё. Если сейчас открыт экран облака
+     между историями — всё, что ниже, убирается, и следующей встаёт выбранная. Страница едет к ней. */
+  function open(node) {
+    if (!sheets.length) {
+      document.body.classList.add("is-reading");
+      reader.appendChild(gap(true));
+      queue = shuffled(core.stories);
+    } else {
+      var keep = 0;
+      sheets.forEach(function (s, i) { if (s.el.getBoundingClientRect().bottom < window.innerHeight / 2) keep = i + 1; });
+      sheets.splice(keep).forEach(function (s) {
+        var next = s.el.nextSibling;
+        s.el.remove();
+        if (next) next.remove();
+        if (queue.indexOf(s.node) < 0) queue.push(s.node);
       });
-    });
-    return placed;
+    }
+    addSheet(node);
+    more();
+    frame();
+    var top = sheets[sheets.length - 1].el.getBoundingClientRect().top + window.scrollY;
+    window.scrollTo({ top: top - window.innerHeight * 0.08, behavior: still.matches ? "auto" : "smooth" });
   }
 
-  /* ---------- Раскладка ---------- */
-
-  function place(list) {
-    list.forEach(function (p) {
-      var s = p.it.el.style;
-      s.width = p.r.w.toFixed(1) + "px";
-      s.setProperty("--persp", (p.r.w * 5).toFixed(0) + "px");
-      s.setProperty("--x", p.r.x.toFixed(1) + "px");
-      s.setProperty("--y", p.r.y.toFixed(1) + "px");
-      /* центр плитки — для поворота к плитке под курсором */
-      p.it.cx = p.r.x + p.r.w / 2;
-      p.it.cy = p.r.y + p.r.h / 2;
-      p.it.w = p.r.w;
-    });
-    turn(null);
+  function closeReader() {
+    if (!sheets.length) return;
+    window.scrollTo({ top: 0, behavior: "auto" });
+    reader.textContent = "";
+    sheets = [];
+    queue = [];
+    document.body.classList.remove("is-reading");
+    frame();
   }
 
-  var built = false;
+  /* следующая история подгружается, когда до конца ленты меньше двух экранов */
+  function more() {
+    var guard = 0;
+    while (sheets.length && queue.length && guard++ < 3 &&
+      document.documentElement.scrollHeight - window.scrollY - window.innerHeight < 2 * window.innerHeight) {
+      addSheet(queue[0]);
+    }
+  }
+
+  /* ---------- Кадр: положение плиток по прокрутке ----------
+     t — насколько окно истории сейчас занимает экран: 0 — облако, 1 — чтение. Окно въезжает снизу —
+     t растёт; его низ поднимается выше 60% экрана — t падает до нуля, когда окно ушло совсем. */
+
+  function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
+  function ease(t) { return t * t * (3 - 2 * t); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+
+  var reading = { t: 0, sheet: null };
+
+  function frame() {
+    var W = document.documentElement.clientWidth, H = window.innerHeight;
+    var best = null, bt = 0;
+    sheets.forEach(function (s) {
+      var r = s.el.getBoundingClientRect();
+      var enter = clamp01(1 - (r.top - 0.15 * H) / (0.85 * H));
+      var leave = clamp01((0.6 * H - r.bottom) / (0.6 * H));
+      var t = enter * (1 - leave);
+      if (t > bt) { bt = t; best = { s: s, r: r }; }
+    });
+    reading.t = bt;
+    reading.sheet = best && best.s;
+    document.body.classList.toggle("is-open", bt > 0.02);
+    var t = ease(bt);
+    var sw = sheetWidth(W);
+    var side = (W - sw) / 2;
+    items.forEach(function (it) {
+      var c = it.home;
+      if (!c) return;
+      var x = c.x, y = c.y, w = c.w;
+      if (t > 0) {
+        var tx, ty, tw;
+        if (best && it.node === best.s.node && !narrow.matches) {
+          /* миниатюра выбранной: слева от окна, держится у верха экрана, пока окно на экране */
+          tw = Math.min(260, side - 2 * EDGE);
+          var th = tw / it.ratio;
+          tx = side - EDGE - tw;
+          ty = Math.max(EDGE, Math.min(best.r.top + 72, best.r.bottom - th - EDGE));
+        } else {
+          /* остальные разлетаются: в ту сторону, где ближе край, и за него */
+          var left = c.x + c.w / 2 < W / 2;
+          tw = c.w;
+          tx = left ? -c.w - 60 - (W / 2 - c.x) * 0.3 : W + 60 + (c.x + c.w - W / 2) * 0.3;
+          ty = c.y + (c.y + c.h / 2 - H / 2) * 0.4;
+        }
+        x = lerp(c.x, tx, t); y = lerp(c.y, ty, t); w = lerp(c.w, tw, t);
+      }
+      var st = it.el.style;
+      st.width = w.toFixed(1) + "px";
+      st.setProperty("--x", x.toFixed(1) + "px");
+      st.setProperty("--y", y.toFixed(1) + "px");
+      st.setProperty("--persp", (w * 5).toFixed(0) + "px");
+      it.el.classList.toggle("is-current", !!best && t > 0.5 && it.node === best.s.node);
+    });
+    if (bt > 0.02) hover(null);
+    document.body.style.setProperty("--sheet", sw + "px");
+    document.body.style.setProperty("--text", Math.min(TEXT, sw - 48) + "px");
+  }
+
+  var ticking = false;
+  window.addEventListener("scroll", function () {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(function () { ticking = false; more(); frame(); });
+  }, { passive: true });
+
+  /* ---------- Раскладка облака ---------- */
+
+  var built = false, homeKey = "";
   function layout() {
     if (!built) {
       grid.textContent = "";
@@ -229,58 +339,78 @@
       built = true;
     }
     var W = document.documentElement.clientWidth, H = window.innerHeight;
-    document.body.style.setProperty("--strip", stripWidth(W) + "px");
-    /* на узком экране полоса во всю ширину, миниатюры прячутся под ней и стоят где были */
-    if (core.panelOpen() && narrow.matches) return;
-    place(core.panelOpen() ? thumbs(W, H) : cloud(W, H));
+    /* облако считается заново только при новом размере окна */
+    var key = W + "x" + H;
+    if (key !== homeKey) {
+      homeKey = key;
+      cloud(W, H).forEach(function (p) {
+        p.it.home = { x: p.r.x, y: p.r.y, w: p.r.w, h: p.r.h };
+        p.it.cx = p.r.x + p.r.w / 2;
+        p.it.cy = p.r.y + p.r.h / 2;
+        p.it.w = p.r.w;
+      });
+    }
+    frame();
     /* переезды плиток включаются после первой раскладки: при загрузке они не вылетают из угла */
     if (!grid.classList.contains("is-ready")) {
       requestAnimationFrame(function () { requestAnimationFrame(function () { grid.classList.add("is-ready"); }); });
     }
   }
 
-  /* ---------- Параллакс и сдвиг под курсором ---------- */
+  /* ---------- Наведение без зазоров, сдвиг, поворот, параллакс ----------
+     Наведённой считается ближайшая к курсору плитка (расстояние до её прямоугольника, внутри — ноль):
+     зоны наведения делят весь экран без промежутков, и курсор переходит из одной сразу в другую.
+     Нажатие в любом месте облака открывает наведённую плитку. */
 
   var still = window.matchMedia("(prefers-reduced-motion: reduce)");
   /* насколько экран плитки съезжает к курсору: доля расстояния от центра и предел, px */
   var DRIFT = 0.08;
   var DRIFT_MAX = 10;
-
-  window.addEventListener("pointermove", function (event) {
-    if (still.matches) return;
-    var W = window.innerWidth, H = window.innerHeight;
-    grid.style.setProperty("--mx", ((event.clientX / W) * 2 - 1).toFixed(3));
-    grid.style.setProperty("--my", ((event.clientY / H) * 2 - 1).toFixed(3));
-  }, { passive: true });
-
-  items.forEach(function (it) {
-    var el = it.el;
-    el.addEventListener("pointermove", function (event) {
-      if (still.matches) return;
-      var box = el.getBoundingClientRect();
-      var dx = event.clientX - (box.left + box.width / 2), dy = event.clientY - (box.top + box.height / 2);
-      var clamp = function (v) { return Math.max(-DRIFT_MAX, Math.min(DRIFT_MAX, v * DRIFT)); };
-      el.style.setProperty("--hx", clamp(dx).toFixed(1) + "px");
-      el.style.setProperty("--hy", clamp(dy).toFixed(1) + "px");
-    });
-    el.addEventListener("pointerenter", function () { turn(it); });
-    el.addEventListener("pointerleave", function () {
-      el.style.setProperty("--hx", "0px");
-      el.style.setProperty("--hy", "0px");
-      turn(null);
-    });
-  });
-
-  /* ---------- Поворот к плитке под курсором, как в v3 ----------
-     Все остальные плитки облака чуть поворачиваются лицом к той, что под курсором: смотрят в точку
-     над её центром на высоте DEPTH средних ширин плитки — соседние поворачиваются чуть-чуть, дальние
-     заметнее. TURN ослабляет поворот: дальше TURN × 90° плитка не повернётся. Сама плитка под курсором
-     лежит плоско. В режиме чтения миниатюры не поворачиваются. Углы уходят в CSS (--rx, --ry). */
+  /* поворот, как в v3: точка взгляда над центром наведённой плитки на высоте DEPTH средних ширин,
+     дальше TURN × 90° плитка не повернётся */
   var DEPTH = 3;
   var TURN = 0.8;
 
+  var hovered = null;
+
+  function nearest(x, y) {
+    var best = null, bd = Infinity;
+    items.forEach(function (it) {
+      var c = it.home;
+      if (!c) return;
+      var dx = Math.max(c.x - x, 0, x - (c.x + c.w)), dy = Math.max(c.y - y, 0, y - (c.y + c.h));
+      var d = dx * dx + dy * dy;
+      if (d < bd) { bd = d; best = it; }
+    });
+    return best;
+  }
+
+  function hover(it, x, y) {
+    if (hovered && hovered !== it) {
+      hovered.el.classList.remove("is-hover");
+      hovered.el.style.setProperty("--hx", "0px");
+      hovered.el.style.setProperty("--hy", "0px");
+    }
+    var changed = hovered !== it;
+    hovered = it;
+    if (it) {
+      it.el.classList.add("is-hover");
+      if (!still.matches) {
+        var c = it.home;
+        var lim = function (v) { return Math.max(-DRIFT_MAX, Math.min(DRIFT_MAX, v * DRIFT)); };
+        it.el.style.setProperty("--hx", lim(x - (c.x + c.w / 2)).toFixed(1) + "px");
+        it.el.style.setProperty("--hy", lim(y - (c.y + c.h / 2)).toFixed(1) + "px");
+      }
+    }
+    if (changed) {
+      turn(it);
+      /* окошко с логотипом не открывается */
+      grid.style.cursor = it && it.node ? "pointer" : "";
+    }
+  }
+
   function turn(target) {
-    var on = target && !core.panelOpen() && !still.matches;
+    var on = target && !still.matches;
     var depth = 0;
     if (on) {
       items.forEach(function (it) { depth += it.w || 0; });
@@ -299,86 +429,34 @@
     });
   }
 
-  /* ---------- Чтение: истории одна за другой ---------- */
+  function cloudShown() { return reading.t <= 0.02; }
 
-  var queue = [], current = null;
-
-  function shuffled(list) {
-    var a = list.slice();
-    for (var i = a.length - 1; i > 0; i--) {
-      var j = Math.floor(Math.random() * (i + 1)), t = a[i];
-      a[i] = a[j]; a[j] = t;
+  window.addEventListener("pointermove", function (event) {
+    if (!still.matches) {
+      grid.style.setProperty("--mx", ((event.clientX / window.innerWidth) * 2 - 1).toFixed(3));
+      grid.style.setProperty("--my", ((event.clientY / window.innerHeight) * 2 - 1).toFixed(3));
     }
-    return a;
-  }
-
-  function startReading(id) {
-    var first = id && core.stories.filter(function (s) { return s.id === id; })[0];
-    queue = [];
-    setCurrent(null);
-    if (!first) return;
-    /* core уже поставил в панель текст выбранной истории — оборачиваем его, как остальные */
-    var section = h("section", "reading__story");
-    section.dataset.id = first.id;
-    while (panelBody.firstChild) section.appendChild(panelBody.firstChild);
-    panelBody.appendChild(section);
-    queue = shuffled(core.stories.filter(function (s) { return s !== first; }));
-    setCurrent(first);
-    more();
-  }
-
-  /* граница между историями: контурный кружок со стрелкой вниз */
-  var NEXT_MARK = '<svg class="reading__next" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round">' +
-    '<circle cx="12" cy="12" r="11.5"/><path d="M12 7v10M8 13l4 4 4-4"/></svg>';
-
-  function appendNext() {
-    var node = queue.shift();
-    if (!node) return false;
-    var section = h("section", "reading__story");
-    section.dataset.id = node.id;
-    section.insertAdjacentHTML("beforeend", NEXT_MARK);
-    section.appendChild(core.render(node));
-    panelBody.appendChild(section);
-    return true;
-  }
-
-  /* подгрузить следующую, когда до конца текста меньше экрана */
-  function more() {
-    var guard = 0;
-    while (core.panelOpen() && panelBody.scrollHeight - panelBody.scrollTop - panelBody.clientHeight < panelBody.clientHeight && guard++ < 5) {
-      if (!appendNext()) break;
-    }
-  }
-
-  function setCurrent(node) {
-    if (current === node) return;
-    if (current) current.el.classList.remove("is-current");
-    current = node;
-    if (current) current.el.classList.add("is-current");
-  }
-
-  /* читается та история, чей верх выше 40% высоты панели */
-  panelBody.addEventListener("scroll", function () {
-    /* панель закрывается — её прокрутка сбрасывается, это не чтение */
-    if (!core.panelOpen()) return;
-    more();
-    var line = panelBody.scrollTop + panelBody.clientHeight * 0.4;
-    var reading = null;
-    panelBody.querySelectorAll(".reading__story").forEach(function (section) {
-      if (section.offsetTop <= line) reading = section;
-    });
-    if (reading) setCurrent(core.stories.filter(function (s) { return s.id === reading.dataset.id; })[0] || null);
+    /* над окном истории или кнопкой — не облако */
+    var over = event.target.closest && event.target.closest(".reader__sheet, .reader__close");
+    if (!cloudShown() || over) { hover(null); return; }
+    hover(nearest(event.clientX, event.clientY), event.clientX, event.clientY);
   }, { passive: true });
+  document.documentElement.addEventListener("pointerleave", function () { hover(null); });
 
-  /* в режиме чтения нажатие на миниатюру начинает ленту с её истории, а не закрывает панель */
-  grid.addEventListener("click", function (event) {
-    if (!core.panelOpen()) return;
-    var tile = event.target.closest(".tile");
-    var it = tile && items.filter(function (i) { return i.el === tile; })[0];
-    if (!it) return;
+  /* Нажатия разбирает v4 сам (в фазе перехвата, до core): по плиткам и по облаку — открыть
+     наведённую историю; по окну истории — ничего. */
+  document.addEventListener("click", function (event) {
+    if (event.target.closest(".reader__sheet, .reader__close, .net-theatre")) return;
     event.stopPropagation();
-    if (it.node) core.select(it.node.id);
+    event.preventDefault();
+    if (!cloudShown()) return;
+    var it = nearest(event.clientX, event.clientY);
+    if (it && it.node) open(it.node);
   }, true);
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && !document.querySelector(".net-theatre")) closeReader();
+  });
 
   core.start(layout);
   var resizeTimer;
@@ -386,4 +464,8 @@
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(layout, 150);
   });
+  if (startId) {
+    var first = core.stories.filter(function (s) { return s.id === startId; })[0];
+    if (first) open(first);
+  }
 })();
