@@ -220,6 +220,35 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
   .reader__sheet { border-radius: 0; }
 }
 
+/* бегунок насыщенности и контраста плиток — в левом нижнем углу, только пока на экране облако */
+.tiles_v4 .tile__screen img { filter: var(--tune, none); }
+
+.tune {
+  position: fixed;
+  z-index: 4;
+  left: 24px;
+  bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: rgba(255, 255, 255, .45);
+  font: 12px/16px "YS Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  transition: opacity .3s ease, visibility 0s;
+}
+
+.is-open .tune {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .3s ease, visibility 0s .3s;
+}
+
+.tune__range {
+  width: 160px;
+  margin: 0;
+  accent-color: rgba(255, 255, 255, .7);
+  cursor: pointer;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tiles_v4 .tiles-grid.is-ready .tile,
   .tiles_v4 .tile__screen { transition: none; }
