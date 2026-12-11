@@ -14,8 +14,8 @@
   в стороны за края экрана, а выбранная остаётся миниатюрой слева от окна. История кончилась — окно
   уходит вверх, плитки возвращаются в облако: можно выбрать другую или листать дальше, снизу въедет
   следующая история (пока в случайном порядке). Всё движение привязано к прокрутке, а не ко времени.
-  История с видео («Первая реклама») открывается без окна: её плитка вырастает в ролик по центру экрана
-  и по прокрутке так же сжимается обратно.
+  История с видео («Первая реклама») открывается без окна: её плитка вырастает и гаснет, на её месте
+  проявляется ролик по центру экрана с описанием истории под ним; по прокрутке всё так же сжимается обратно.
 */
 (function () {
   "use strict";
@@ -296,7 +296,7 @@
     items.forEach(function (it) {
       var c = it.home;
       if (!c) return;
-      var x = c.x, y = c.y, w = c.w;
+      var x = c.x, y = c.y, w = c.w, fade = 1;
       if (t > 0) {
         var tx, ty, tw;
         if (best && best.s.video && it.node === best.s.node) {
@@ -305,6 +305,8 @@
           tw = vr.w;
           tx = vr.x;
           ty = vr.y + (vr.h - tw / it.ratio) / 2;
+          /* выросшая плитка гаснет, и на её месте проявляется ролик */
+          fade = 1 - clamp01((t - 0.8) / 0.17);
         } else if (best && it.node === best.s.node && !narrow.matches) {
           /* миниатюра выбранной: слева от окна, держится у верха экрана, пока окно на экране */
           tw = Math.min(260, side - 2 * EDGE);
@@ -325,10 +327,11 @@
       st.setProperty("--x", x.toFixed(1) + "px");
       st.setProperty("--y", y.toFixed(1) + "px");
       st.setProperty("--persp", (w * 5).toFixed(0) + "px");
+      st.opacity = fade < 1 ? fade.toFixed(3) : "";
       it.el.classList.toggle("is-current", !!best && t > 0.5 && it.node === best.s.node);
     });
     if (bt > 0.02) hover(null);
-    showVideo(best && best.s.video && bt > 0.97 ? best.s.video : null, W, H);
+    showVideo(best && best.s.video && bt > 0.97 ? best.s : null, W, H);
     document.body.style.setProperty("--sheet", sw + "px");
     document.body.style.setProperty("--text", Math.min(TEXT, sw - 48) + "px");
   }
@@ -337,29 +340,39 @@
      Плитка истории с видео вырастает до ролика 16:9 по центру экрана; когда выросла совсем, поверх неё
      появляется сам ролик (YouTube). Прокрутка дальше или назад — ролик убирается (и останавливается),
      плитка сжимается обратно в облако. */
-  var VIDEO_MAX = 1280;
+  /* ролик — вдвое меньше наибольшего, что влезает в экран (по ширине и высоте), и не шире VIDEO_MAX */
+  var VIDEO_MAX = 640;
   var videoBox = h("div", "reader__video");
   document.body.appendChild(videoBox);
+  /* под роликом — описание истории из Notion (поле «О чём история»), белым по чёрному */
+  var caption = h("p", "reader__caption");
+  document.body.appendChild(caption);
   var videoNow = null;
 
   function videoRect(W, H) {
-    var w = Math.min(VIDEO_MAX, W - 2 * EDGE, (H - 2 * EDGE) * 16 / 9), hh = w * 9 / 16;
+    var w = Math.min(VIDEO_MAX, (W - 2 * EDGE) / 2, (H - 2 * EDGE) * 16 / 9 / 2), hh = w * 9 / 16;
     return { x: (W - w) / 2, y: (H - hh) / 2, w: w, h: hh };
   }
 
-  function showVideo(id, W, H) {
+  function showVideo(sheet, W, H) {
+    var id = sheet && sheet.video;
     if (id) {
       var r = videoRect(W, H);
       videoBox.style.left = r.x + "px";
       videoBox.style.top = r.y + "px";
       videoBox.style.width = r.w + "px";
       videoBox.style.height = r.h + "px";
+      caption.style.left = r.x + "px";
+      caption.style.top = (r.y + r.h + 24) + "px";
+      caption.style.width = r.w + "px";
     }
     if (id === videoNow) return;
     videoNow = id;
     videoBox.textContent = "";
     videoBox.classList.toggle("is-shown", !!id);
+    caption.classList.toggle("is-shown", !!id);
     if (!id) return;
+    caption.textContent = sheet.node.story.about || "";
     var iframe = document.createElement("iframe");
     iframe.src = "https://www.youtube-nocookie.com/embed/" + id + "?autoplay=1&rel=0&playsinline=1";
     iframe.title = "Видео к истории";
