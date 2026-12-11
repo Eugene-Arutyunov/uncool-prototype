@@ -643,7 +643,7 @@
       grid.style.setProperty("--my", ((event.clientY / window.innerHeight) * 2 - 1).toFixed(3));
     }
     /* над окном истории или кнопкой — не облако */
-    var over = event.target.closest && event.target.closest(".reader__sheet, .reader__video, .reader__caption, .tune");
+    var over = event.target.closest && event.target.closest(".reader__sheet, .reader__video, .reader__caption");
     if (!cloudShown() || over) { hover(null); return; }
     hover(nearest(event.clientX, event.clientY), event.clientX, event.clientY);
   }, { passive: true });
@@ -652,7 +652,7 @@
   /* Нажатия разбирает v4 сам (в фазе перехвата, до core): по плиткам и по облаку — открыть
      наведённую историю; по окну истории — ничего. */
   document.addEventListener("click", function (event) {
-    if (event.target.closest(".reader__sheet, .reader__video, .reader__caption, .net-theatre, .tune")) return;
+    if (event.target.closest(".reader__sheet, .reader__video, .reader__caption, .net-theatre")) return;
     event.stopPropagation();
     event.preventDefault();
     /* открыта история или ролик: нажатие на чёрное поле вокруг закрывает ленту (крестика нет) */
@@ -664,58 +664,6 @@
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape" && !document.querySelector(".net-theatre")) closeReader();
   });
-
-  /* ---------- Бегунки «насыщенность», «контраст» и баланс красного, зелёного, синего ----------
-     Середина — картинки как есть, края — от 0 до двойного значения (контраст — от 0,5 до 1,5,
-     каналы цвета — от 0,5 до 1,5: множитель канала, чёрное остаётся чёрным).
-     Каналы — через SVG-фильтр (в CSS отдельного фильтра на канал нет); пока все три в середине,
-     фильтр не подключается.
-     Мягче контраст здесь — через brightness, а не contrast(<1): так чёрное поле вокруг экрана
-     остаётся чёрным и не проступает серыми прямоугольниками. Значения помнятся в браузере,
-     двойной клик по бегунку возвращает середину. */
-  var tune = h("div", "tune");
-  function slider(label, key) {
-    var row = tune.appendChild(h("label", "tune__row"));
-    row.appendChild(h("span", "tune__label", label));
-    var range = row.appendChild(h("input", "tune__range"));
-    range.type = "range"; range.min = "0"; range.max = "100"; range.step = "1";
-    range.value = localStorage.getItem(key) || "50";
-    range.addEventListener("input", function () {
-      applyTune();
-      try { localStorage.setItem(key, range.value); } catch (e) {}
-    });
-    range.addEventListener("dblclick", function () { range.value = "50"; range.dispatchEvent(new Event("input")); });
-    return range;
-  }
-  var satRange = slider("Насыщенность", "tilesv4-saturate");
-  var conRange = slider("Контраст", "tilesv4-contrast");
-  var rRange = slider("Красный", "tilesv4-red");
-  var gRange = slider("Зелёный", "tilesv4-green");
-  var bRange = slider("Синий", "tilesv4-blue");
-  document.body.appendChild(tune);
-  var NS = "http://www.w3.org/2000/svg";
-  var svg = document.createElementNS(NS, "svg");
-  svg.setAttribute("width", "0"); svg.setAttribute("height", "0");
-  svg.setAttribute("aria-hidden", "true");
-  svg.style.position = "absolute";
-  var filt = svg.appendChild(document.createElementNS(NS, "filter"));
-  filt.id = "tune-rgb";
-  filt.setAttribute("color-interpolation-filters", "sRGB");
-  var matrix = filt.appendChild(document.createElementNS(NS, "feColorMatrix"));
-  matrix.setAttribute("type", "matrix");
-  document.body.appendChild(svg);
-  function applyTune() {
-    var v = satRange.value / 50;                    /* 0..2 */
-    var c = 1 + 0.5 * (conRange.value / 50 - 1);    /* 0.5..1.5 */
-    var ch = [rRange, gRange, bRange].map(function (r) { return 1 + 0.5 * (r.value / 50 - 1); });
-    var rgb = ch.some(function (k) { return k !== 1; });
-    matrix.setAttribute("values",
-      ch[0].toFixed(2) + " 0 0 0 0  0 " + ch[1].toFixed(2) + " 0 0 0  0 0 " + ch[2].toFixed(2) + " 0 0  0 0 0 1 0");
-    grid.style.setProperty("--tune",
-      "saturate(" + v.toFixed(2) + ") contrast(" + Math.max(1, c).toFixed(2) + ") brightness(" + Math.min(1, c).toFixed(2) + ")" +
-      (rgb ? " url(#tune-rgb)" : ""));
-  }
-  applyTune();
 
   core.start(layout);
   startRibbon();
