@@ -106,7 +106,7 @@
   /* сжатие разброса размеров: k^SPREAD (<1 — крупные мельче, мелкие крупнее; общая площадь та же через FILL) */
   var SPREAD = 0.85;
   /* пары историй, которые меняются местом и размером в облаке */
-  var SWAP = [["ШАД", "Народные сайты"]];
+  var SWAP = [["ШАД", "Народные сайты"], ["Кинопоиск", "Навигатор"]];
   /* Промежутки небольшие; плитки могут слегка наезжать друг на друга — не больше чем на OVERLAP px.
      Если не помещаются и так, все плитки чуть уменьшаются. */
   var OVERLAP = 12;
@@ -139,7 +139,7 @@
       it.layer = it.center ? 0 : isBig ? i % 2 : layers[i];
       it.k = it.center ? INTRO_SCALE : Math.pow((0.75 + rnd() * 0.6) * LAYER_SCALE[it.layer] * (isBig ? BIG_SCALE : 1), SPREAD);
     });
-    /* по просьбе: ШАД и «Народные сайты» меняются местами и размерами — «Народные сайты» крупнее */
+    /* по просьбе: пары из SWAP меняются местами и размерами — «Народные сайты» и «Навигатор» крупнее */
     SWAP.forEach(function (pair) {
       var a = items.filter(function (it) { return it.node && it.node.label === pair[0]; })[0];
       var b = items.filter(function (it) { return it.node && it.node.label === pair[1]; })[0];
