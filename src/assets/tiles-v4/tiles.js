@@ -9,8 +9,11 @@
   за курсором (параллакс). Зоны наведения без зазоров: курсор всегда «на» ближайшей плитке. Эта плитка
   чуть съезжает к курсору, остальные поворачиваются к ней, как в v3.
 
-  Чтение — по прокрутке страницы, как в прототипе «История без попапа». Нажатие на плитку: под облаком
-  встаёт её история, страница прокручивается к ней. Пока окно истории въезжает снизу, плитки разлетаются
+  В центре облака всегда стоит плитка-вступление (значок Яндекса); её текст — первый в ленте.
+
+  Чтение — по прокрутке страницы, как в прототипе «История без попапа». Листать можно сразу с главной:
+  первым въедет вступление, дальше истории. Нажатие на плитку: следующей в ленте встаёт её история,
+  страница прокручивается к ней. Пока окно истории въезжает снизу, плитки разлетаются
   в стороны за края экрана, а выбранная остаётся миниатюрой слева от окна. История кончилась — окно
   уходит вверх, плитки возвращаются в облако: можно выбрать другую или листать дальше, снизу въедет
   следующая история (пока в случайном порядке). Всё движение привязано к прокрутке, а не ко времени.
@@ -46,29 +49,45 @@
 
   var items = core.nodes.map(function (n) { return { node: n, el: n.el, ratio: n.ratio }; });
 
-  if (data.logo) {
-    var logo = data.logo;
-    var el = h("div", "tile tile_logo");
-    el.setAttribute("role", "img");
-    el.setAttribute("aria-label", logo.label);
+  /* плитка не из core: картинка со свечением, как у остальных */
+  function extraTile(spec, tag, className) {
+    var el = h(tag, "tile " + className);
+    el.setAttribute("aria-label", spec.label);
     var screen = el.appendChild(h("span", "tile__screen"));
     /* как в core.js: «экран» — картинка без чёрного поля со свечением, поле выходит за его края */
-    var pad = Math.min(logo.w, logo.h) * 0.15 / 1.3;
-    var sw = logo.w - 2 * pad, sh = logo.h - 2 * pad;
+    var pad = Math.min(spec.w, spec.h) * 0.15 / 1.3;
+    var sw = spec.w - 2 * pad, sh = spec.h - 2 * pad;
     var img = h("img", "tile__image");
-    img.src = logo.src;
+    img.src = spec.src;
     img.alt = "";
-    img.style.width = (logo.w / sw * 100).toFixed(3) + "%";
-    img.style.height = (logo.h / sh * 100).toFixed(3) + "%";
+    img.style.width = (spec.w / sw * 100).toFixed(3) + "%";
+    img.style.height = (spec.h / sh * 100).toFixed(3) + "%";
     img.style.left = (-pad / sw * 100).toFixed(3) + "%";
     img.style.top = (-pad / sh * 100).toFixed(3) + "%";
     screen.appendChild(img);
     screen.style.aspectRatio = (sw / sh).toFixed(4);
-    screen.appendChild(h("span", "tile__label", logo.label));
-    /* окошко без истории: нажатие на него ничего не открывает и не закрывает */
-    el.addEventListener("click", function (event) { event.stopPropagation(); });
-    items.push({ node: null, el: el, ratio: sw / sh });
+    screen.appendChild(h("span", "tile__label", spec.label));
+    return { el: el, ratio: sw / sh };
   }
+
+  /* окошко с логотипом — без истории: нажатие на него ничего не открывает */
+  if (data.logo) {
+    var logoTile = extraTile(data.logo, "div", "tile_logo");
+    logoTile.el.setAttribute("role", "img");
+    items.push({ node: null, el: logoTile.el, ratio: logoTile.ratio });
+  }
+
+  /* Плитка-вступление: всегда в центре облака, самая крупная; её «история» — текст о проекте,
+     она первая в ленте, и прокрутка с главной начинается с неё */
+  var introNode = null;
+  if (data.intro) {
+    var introTile = extraTile(data.intro, "button", "tile_intro");
+    introTile.el.type = "button";
+    introNode = { id: "intro", type: "intro", label: data.intro.label, story: {} };
+    items.push({ node: introNode, el: introTile.el, ratio: introTile.ratio, center: true });
+  }
+  /* размер плитки-вступления относительно плитки ближнего слоя обычного размера */
+  var INTRO_SCALE = 1.25;
 
   /* ---------- Облако ---------- */
 
@@ -101,8 +120,8 @@
       layers[i] = layers[j]; layers[j] = t;
     }
     items.forEach(function (it, i) {
-      it.layer = layers[i];
-      it.k = (0.8 + rnd() * 0.5) * LAYER_SCALE[it.layer];
+      it.layer = it.center ? 0 : layers[i];
+      it.k = it.center ? INTRO_SCALE : (0.8 + rnd() * 0.5) * LAYER_SCALE[it.layer];
       it.el.dataset.layer = it.layer;
     });
   })();
@@ -126,6 +145,12 @@
   function attempt(order, base, seed, tries, W, H) {
     var rnd = random(seed);
     var placed = [], worst = Infinity;
+    /* плитка-вступление стоит ровно по центру, остальные раскладываются вокруг неё */
+    items.forEach(function (it) {
+      if (!it.center) return;
+      var w = base * it.k * Math.sqrt(it.ratio), hh = base * it.k / Math.sqrt(it.ratio);
+      placed.push({ it: it, r: { x: (W - w) / 2, y: (H - hh) / 2, w: w, h: hh } });
+    });
     order.forEach(function (it) {
       var w = base * it.k * Math.sqrt(it.ratio), hh = base * it.k / Math.sqrt(it.ratio);
       var best = null, bestScore = -Infinity;
@@ -151,7 +176,7 @@
   function cloud(W, H) {
     var area = items.reduce(function (sum, it) { return sum + it.k * it.k; }, 0);
     var base = Math.sqrt(FILL * W * H / area);
-    var order = items.slice().sort(function (a, b) { return b.k - a.k; });
+    var order = items.filter(function (it) { return !it.center; }).sort(function (a, b) { return b.k - a.k; });
     for (var n = 0; n < 20 && attempt(order, base, 7, TRIES, W, H).worst < MIN_GAP; n++) base *= 0.93;
     base *= GROW;
     var result = null;
@@ -176,6 +201,8 @@
      наименьшее место слева под миниатюру, px */
   var SHEET = 1100;
   var TEXT = 640;
+  /* длина строки текста в истории — как max-width в story.css */
+  var STORY_LINE = 520;
   var SIDE_MIN = 180;
   /* высота экрана облака между историями — больше окна, чтобы облако успевало собраться целиком */
   var GAP_VH = 140;
@@ -201,14 +228,28 @@
 
   function sheetWidth(W) { return narrow.matches ? W : Math.min(SHEET, W - 2 * SIDE_MIN); }
 
-  /* экран облака: пустой, со стрелкой вниз у нижнего края */
+  /* экран облака: пустой, со стрелкой вниз у нижнего края — можно листать дальше */
   function gap(first) {
     var el = h("div", first ? "reader__gap reader__gap_first" : "reader__gap");
-    if (!first) el.insertAdjacentHTML("beforeend", NEXT_MARK);
+    el.insertAdjacentHTML("beforeend", NEXT_MARK);
     return el;
   }
 
+  /* текст вступления: белым по чёрному, без окна; абзац — пока заглушка */
+  var INTRO_TEXT = "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.";
+
   function addSheet(node) {
+    if (node === introNode) {
+      var intro = h("article", "reader__sheet reader__sheet_intro");
+      var body = intro.appendChild(h("div", "reader__intro"));
+      body.appendChild(h("h1", "reader__intro-title", node.label));
+      body.appendChild(h("p", "reader__intro-text", INTRO_TEXT));
+      reader.appendChild(intro);
+      reader.appendChild(gap(false));
+      sheets.push({ node: node, el: intro, video: null });
+      queue = queue.filter(function (n) { return n !== node; });
+      return;
+    }
     /* у истории с видео вместо окна с текстом — пустое место в ленте: её плитка сама вырастает в ролик */
     var video = node.story.video;
     var el = h(video ? "div" : "article", video ? "reader__sheet reader__sheet_video" : "reader__sheet");
@@ -219,23 +260,30 @@
     queue = queue.filter(function (n) { return n !== node; });
   }
 
-  /* Нажатие на историю. Если лента ещё не начата — начинается с неё. Если сейчас открыт экран облака
-     между историями — всё, что ниже, убирается, и следующей встаёт выбранная. Страница едет к ней. */
+  /* Лента готова с самого начала: под облаком главной сразу вступление, за ним — истории в случайном
+     порядке, так что листать можно и без нажатия. */
+  function startRibbon() {
+    reader.textContent = "";
+    sheets = [];
+    reader.appendChild(gap(true));
+    queue = (introNode ? [introNode] : []).concat(shuffled(core.stories));
+    document.body.classList.add("is-reading");
+    more();
+  }
+
+  /* Нажатие на историю: всё, что в ленте ниже открытого экрана облака, убирается (и возвращается
+     в начало очереди), следующей встаёт выбранная. Страница едет к ней. */
   function open(node) {
-    if (!sheets.length) {
-      document.body.classList.add("is-reading");
-      reader.appendChild(gap(true));
-      queue = shuffled(core.stories);
-    } else {
-      var keep = 0;
-      sheets.forEach(function (s, i) { if (s.el.getBoundingClientRect().bottom < window.innerHeight / 2) keep = i + 1; });
-      sheets.splice(keep).forEach(function (s) {
-        var next = s.el.nextSibling;
-        s.el.remove();
-        if (next) next.remove();
-        if (queue.indexOf(s.node) < 0) queue.push(s.node);
-      });
-    }
+    var keep = 0;
+    sheets.forEach(function (s, i) { if (s.el.getBoundingClientRect().bottom < window.innerHeight / 2) keep = i + 1; });
+    var back = [];
+    sheets.splice(keep).forEach(function (s) {
+      var next = s.el.nextSibling;
+      s.el.remove();
+      if (next) next.remove();
+      back.push(s.node);
+    });
+    queue = back.concat(queue.filter(function (n) { return back.indexOf(n) < 0; }));
     addSheet(node);
     more();
     frame();
@@ -243,20 +291,17 @@
     window.scrollTo({ top: top - window.innerHeight * 0.08, behavior: still.matches ? "auto" : "smooth" });
   }
 
+  /* закрыть: наверх, к облаку главной; лента собирается заново */
   function closeReader() {
-    if (!sheets.length) return;
     window.scrollTo({ top: 0, behavior: "auto" });
-    reader.textContent = "";
-    sheets = [];
-    queue = [];
-    document.body.classList.remove("is-reading");
+    startRibbon();
     frame();
   }
 
   /* следующая история подгружается, когда до конца ленты меньше двух экранов */
   function more() {
     var guard = 0;
-    while (sheets.length && queue.length && guard++ < 3 &&
+    while (queue.length && guard++ < 3 &&
       document.documentElement.scrollHeight - window.scrollY - window.innerHeight < 2 * window.innerHeight) {
       addSheet(queue[0]);
     }
@@ -358,9 +403,11 @@
       videoBox.style.top = r.y + "px";
       videoBox.style.width = r.w + "px";
       videoBox.style.height = r.h + "px";
-      caption.style.left = r.x + "px";
+      /* описание — той же колонкой, что текст в историях: место и длина строки как в окне истории */
+      var column = Math.min(TEXT, sheetWidth(W) - 48);
+      caption.style.left = (W - column) / 2 + "px";
       caption.style.top = (r.y + r.h + 24) + "px";
-      caption.style.width = r.w + "px";
+      caption.style.width = Math.min(STORY_LINE, column) + "px";
     }
     if (id === videoNow) return;
     videoNow = id;
@@ -515,6 +562,8 @@
   });
 
   core.start(layout);
+  startRibbon();
+  frame();
   var resizeTimer;
   window.addEventListener("resize", function () {
     clearTimeout(resizeTimer);

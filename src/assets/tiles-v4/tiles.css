@@ -94,6 +94,32 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
 .reader__gap { height: 140vh; }
 .reader__gap_first { height: 100vh; }
 
+/* Вступление: без окна, белый текст на чёрном; колонка и кегли — как в историях (story.css) */
+.reader__sheet.reader__sheet_intro {
+  background: none;
+  box-shadow: none;
+  color: #fff;
+}
+
+.reader__intro {
+  padding: 72px calc((100% - var(--text, 640px)) / 2) 120px;
+}
+
+.reader__intro-title {
+  max-width: 520px;
+  margin: 0;
+  font: 500 44px/1 "YS Display", "YS Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  letter-spacing: 0;
+}
+
+.reader__intro-text {
+  max-width: 520px;
+  margin: 44px 0 0;
+  font: 16px/23px "YS Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  letter-spacing: .01em;
+  opacity: .85;
+}
+
 /* место в ленте под историю с видео: окна нет, плитка вырастает в ролик; высота — чтобы ролик
    постоял на экране, пока его листают */
 .reader__sheet.reader__sheet_video {
