@@ -643,7 +643,7 @@
       grid.style.setProperty("--my", ((event.clientY / window.innerHeight) * 2 - 1).toFixed(3));
     }
     /* над окном истории или кнопкой — не облако */
-    var over = event.target.closest && event.target.closest(".reader__sheet, .reader__video, .reader__caption");
+    var over = event.target.closest && event.target.closest(".reader__sheet, .reader__video, .reader__caption, .tune");
     if (!cloudShown() || over) { hover(null); return; }
     hover(nearest(event.clientX, event.clientY), event.clientX, event.clientY);
   }, { passive: true });
@@ -652,7 +652,7 @@
   /* Нажатия разбирает v4 сам (в фазе перехвата, до core): по плиткам и по облаку — открыть
      наведённую историю; по окну истории — ничего. */
   document.addEventListener("click", function (event) {
-    if (event.target.closest(".reader__sheet, .reader__video, .reader__caption, .net-theatre")) return;
+    if (event.target.closest(".reader__sheet, .reader__video, .reader__caption, .net-theatre, .tune")) return;
     event.stopPropagation();
     event.preventDefault();
     /* открыта история или ролик: нажатие на чёрное поле вокруг закрывает ленту (крестика нет) */
@@ -664,6 +664,30 @@
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape" && !document.querySelector(".net-theatre")) closeReader();
   });
+
+  /* ---------- Бегунок «насыщенность и контраст» ----------
+     Середина — картинки как есть. Вправо — ярче цвет и жёстче контраст, влево — серее и мягче.
+     Мягче контраст здесь — через brightness, а не contrast(<1): так чёрное поле вокруг экрана
+     остаётся чёрным и не проступает серыми прямоугольниками. Значение помнится в браузере. */
+  var TUNE_KEY = "tilesv4-tune";
+  var tune = h("label", "tune");
+  tune.appendChild(h("span", "tune__label", "Насыщенность и контраст"));
+  var range = tune.appendChild(h("input", "tune__range"));
+  range.type = "range"; range.min = "0"; range.max = "100"; range.step = "1";
+  range.value = localStorage.getItem(TUNE_KEY) || "50";
+  document.body.appendChild(tune);
+  function applyTune() {
+    var v = range.value / 50;                 /* 0..2, 1 — как есть */
+    var c = 1 + 0.5 * (v - 1);                /* 0.5..1.5 */
+    grid.style.setProperty("--tune",
+      "saturate(" + v.toFixed(2) + ") contrast(" + Math.max(1, c).toFixed(2) + ") brightness(" + Math.min(1, c).toFixed(2) + ")");
+  }
+  range.addEventListener("input", function () {
+    applyTune();
+    try { localStorage.setItem(TUNE_KEY, range.value); } catch (e) {}
+  });
+  range.addEventListener("dblclick", function () { range.value = "50"; range.dispatchEvent(new Event("input")); });
+  applyTune();
 
   core.start(layout);
   startRibbon();
