@@ -112,5 +112,6 @@
  "krasilshchik": "/assets/network/heroes/krasilshchik.jpg",
  "segalovich": "/assets/network/heroes/segalovich.jpg",
  "lomize": "/assets/network/heroes/lomize.jpg",
- "firsov": "/assets/network/heroes/firsov.jpg"
+ "firsov": "/assets/network/heroes/firsov.jpg",
+ "shad-treugolnik": "прислано вручную (иллюстрация с треугольником), белый фон и кусок круга справа убраны, обработано glow_screen.py"
 }
