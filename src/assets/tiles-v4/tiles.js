@@ -103,6 +103,8 @@
   /* сколько плиток заметно крупнее остальных и во сколько раз */
   var BIG_COUNT = 6;
   var BIG_SCALE = 1.9;
+  /* сжатие разброса размеров: k^SPREAD (<1 — крупные мельче, мелкие крупнее; общая площадь та же через FILL) */
+  var SPREAD = 0.85;
   /* пары историй, которые меняются местом и размером в облаке */
   var SWAP = [["ШАД", "Народные сайты"]];
   /* Промежутки небольшие; плитки могут слегка наезжать друг на друга — не больше чем на OVERLAP px.
@@ -135,7 +137,7 @@
     items.forEach(function (it, i) {
       var isBig = big.indexOf(it) >= 0;
       it.layer = it.center ? 0 : isBig ? i % 2 : layers[i];
-      it.k = it.center ? INTRO_SCALE : (0.75 + rnd() * 0.6) * LAYER_SCALE[it.layer] * (isBig ? BIG_SCALE : 1);
+      it.k = it.center ? INTRO_SCALE : Math.pow((0.75 + rnd() * 0.6) * LAYER_SCALE[it.layer] * (isBig ? BIG_SCALE : 1), SPREAD);
     });
     /* по просьбе: ШАД и «Народные сайты» меняются местами и размерами — «Народные сайты» крупнее */
     SWAP.forEach(function (pair) {
