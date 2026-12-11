@@ -340,8 +340,9 @@
      Плитка истории с видео вырастает до ролика 16:9 по центру экрана; когда выросла совсем, поверх неё
      появляется сам ролик (YouTube). Прокрутка дальше или назад — ролик убирается (и останавливается),
      плитка сжимается обратно в облако. */
-  /* ролик — вдвое меньше наибольшего, что влезает в экран (по ширине и высоте), и не шире VIDEO_MAX */
-  var VIDEO_MAX = 640;
+  /* ролик — 55% наибольшего, что влезает в экран (по ширине и высоте), и не шире VIDEO_MAX */
+  var VIDEO_MAX = 704;
+  var VIDEO_SHARE = 0.55;
   var videoBox = h("div", "reader__video");
   document.body.appendChild(videoBox);
   /* под роликом — описание истории из Notion (поле «О чём история»), белым по чёрному */
@@ -350,7 +351,7 @@
   var videoNow = null;
 
   function videoRect(W, H) {
-    var w = Math.min(VIDEO_MAX, (W - 2 * EDGE) / 2, (H - 2 * EDGE) * 16 / 9 / 2), hh = w * 9 / 16;
+    var w = Math.min(VIDEO_MAX, (W - 2 * EDGE) * VIDEO_SHARE, (H - 2 * EDGE) * 16 / 9 * VIDEO_SHARE), hh = w * 9 / 16;
     return { x: (W - w) / 2, y: (H - hh) / 2, w: w, h: hh };
   }
 
