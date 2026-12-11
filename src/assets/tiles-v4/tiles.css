@@ -122,6 +122,27 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
   transition: opacity .3s ease;
 }
 
+/* описание под роликом: стили текста — как в историях (story.css), только белым по чёрному */
+.reader__caption {
+  position: fixed;
+  z-index: 3;
+  box-sizing: border-box;
+  margin: 0;
+  color: #fff;
+  font: 16px/23px "YS Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  letter-spacing: .01em;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .3s ease, visibility 0s .3s;
+}
+
+.reader__caption.is-shown {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity .3s ease;
+}
+
 .reader__video iframe {
   display: block;
   width: 100%;
