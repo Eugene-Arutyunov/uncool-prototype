@@ -91,8 +91,8 @@
   /* размер плитки-вступления относительно плитки ближнего слоя обычного размера */
   var INTRO_SCALE = 0.3125;
   /* насколько промежуток вокруг плитки-вступления больше, чем между остальными, px: раскладка
-     добивается одинакового наименьшего промежутка g, вокруг вступления выходит g + CENTER_EXTRA ≈ 2g */
-  var CENTER_EXTRA = 24;
+     добивается одинакового наименьшего промежутка g, вокруг вступления выходит g + CENTER_EXTRA ≈ 3g */
+  var CENTER_EXTRA = 56;
 
   /* ---------- Облако ---------- */
 
@@ -356,7 +356,8 @@
       var c = it.home;
       if (!c) return null;
       var o = Math.min(c.y + c.h, box.b) - Math.max(c.y, box.t);
-      var s = ease(clamp01((o + FLOW_REACH) / FLOW_REACH));
+      /* пока плашка ниже экрана, плитки стоят на месте; сила растёт, по мере того как она въезжает */
+      var s = ease(clamp01((o + FLOW_REACH) / FLOW_REACH) * clamp01((H - box.t) / FLOW_REACH));
       var w = c.w * lerp(1, FLOW_SCALE, s), hh = w / it.ratio;
       var x = c.x + (c.w - w) / 2, y = c.y + (c.h - hh) / 2;
       var side = c.x + c.w / 2 < mid ? -1 : 1;
@@ -625,7 +626,8 @@
     var deg = TURN * 180 / Math.PI;
     items.forEach(function (it) {
       var rx = 0, ry = 0;
-      if (on && depth && it !== target) {
+      /* плитка-вступление всегда стоит фронтально */
+      if (on && depth && it !== target && !it.center) {
         /* цель правее — плитка поворачивается вправо; цель ниже — наклоняется вниз */
         ry = Math.atan((target.cx - it.cx) / depth) * deg;
         rx = -Math.atan((target.cy - it.cy) / depth) * deg;
