@@ -1,17 +1,23 @@
 /* Прототип «сеть плитками», v4. Страница /tilesv4/. Подключается после tiles.css.
-   Своё у v4: облако на пяти слоях глубины, сдвиг под курсором, миниатюры вокруг полосы текста.
-   Положение и ширину плиток ставит tiles.js (--x, --y, width), сдвиг за курсором — тоже (--mx, --my, --hx, --hy). */
+   Своё у v4: облако на пяти слоях глубины, наведение без зазоров, лента историй по прокрутке страницы.
+   Положение и ширину плиток ставит tiles.js (--x, --y, width), сдвиг и поворот — тоже
+   (--mx, --my, --hx, --hy, --rx, --ry). Выезжающая панель core в v4 не используется. */
 
+/* Плитки лежат в фиксированном слое на весь экран, лента историй прокручивается над ним.
+   overflow: clip — у слоя не бывает прокрутки, даже когда плитки разлетелись за его края */
 .tiles_v4 .tiles-grid {
   display: block;
-  position: relative;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  height: auto;
   padding: 0;
-  overflow: hidden;
+  overflow: clip;
   --mx: 0;
   --my: 0;
 }
 
-/* при открытой истории сетка не уезжает, как в v1–v3: плитки сами встают вокруг полосы */
+.tiles_v4 .story-panel { display: none; }
 .tiles_v4.has-panel .tiles-grid { margin-left: 0; }
 
 .tiles_v4 .tile {
@@ -24,26 +30,29 @@
 .tiles_v4 .tiles-grid.is-ready .tile {
   transition:
     transform .8s cubic-bezier(.16, 1, .3, 1),
-    width .8s cubic-bezier(.16, 1, .3, 1),
-    opacity .6s ease,
-    filter .6s ease;
+    width .8s cubic-bezier(.16, 1, .3, 1);
 }
 
-.tiles_v4 .tile_logo { cursor: default; }
+/* пока идёт лента, плитки следуют за прокруткой — с коротким сглаживанием, а не с секундной задержкой */
+.tiles_v4.is-reading .tiles-grid.is-ready .tile {
+  transition:
+    transform .25s ease-out,
+    width .25s ease-out;
+}
 
-/* Слои: 0 — ближний, 4 — дальний. Дальний темнее, ближний лежит сверху.
+/* Слои: 0 — ближний, 4 — дальний; ближний лежит сверху. Яркость у всех одна.
    --par — на сколько пикселей слой сдвигается за курсором, когда тот у края окна. */
-.tiles_v4 .tile[data-layer="0"] { z-index: 5; --par: 16; --bright: 1;   }
-.tiles_v4 .tile[data-layer="1"] { z-index: 4; --par: 12; --bright: .88; }
-.tiles_v4 .tile[data-layer="2"] { z-index: 3; --par: 8;  --bright: .76; }
-.tiles_v4 .tile[data-layer="3"] { z-index: 2; --par: 5;  --bright: .63; }
-.tiles_v4 .tile[data-layer="4"] { z-index: 1; --par: 3;  --bright: .5;  }
+.tiles_v4 .tile[data-layer="0"] { z-index: 5; --par: 16; }
+.tiles_v4 .tile[data-layer="1"] { z-index: 4; --par: 12; }
+.tiles_v4 .tile[data-layer="2"] { z-index: 3; --par: 8; }
+.tiles_v4 .tile[data-layer="3"] { z-index: 2; --par: 5; }
+.tiles_v4 .tile[data-layer="4"] { z-index: 1; --par: 3; }
+/* миниатюра читаемой истории — поверх всех */
+.tiles_v4 .tile.is-current { z-index: 6; }
 
-/* Сдвигается и поворачивается «экран» внутри плитки, а сама кнопка стоит на месте: зона наведения
-   не убегает от курсора. Поворот к плитке под курсором — как в v3: углы --rx, --ry ставит tiles.js,
+/* Сдвигается и поворачивается «экран» внутри плитки. Поворот к наведённой плитке — как в v3:
    перспектива у каждой плитки своя, от её ширины, чтобы плитки разного размера поворачивались одинаково. */
 .tiles_v4 .tile__screen {
-  filter: brightness(var(--bright, 1));
   transform:
     perspective(var(--persp, 800px))
     translate3d(
@@ -52,7 +61,7 @@
       0)
     rotateX(var(--rx, 0deg))
     rotateY(var(--ry, 0deg));
-  transition: transform .5s cubic-bezier(.16, 1, .3, 1), filter .6s ease;
+  transition: transform .5s cubic-bezier(.16, 1, .3, 1);
 }
 
 /* Наведение ничего не гасит (подсветку связей из core здесь не показываем) */
@@ -63,66 +72,88 @@
   filter: none;
 }
 
-.tiles_v4 .tile:hover .tile__label { opacity: 1; }
+/* подпись — у наведённой плитки (ближайшей к курсору), а не только под самим курсором */
+.tiles_v4 .tile .tile__label,
+.tiles_v4 .tile.is-focus .tile__label { opacity: 0; }
+.tiles_v4 .tile.is-hover .tile__label { opacity: 1; }
 
-/* ---------- Чтение ---------- */
+/* ---------- Лента историй ---------- */
 
-/* миниатюры на одном слое: без параллакса и затемнения слоя */
-.tiles_v4.has-panel .tile { --par: 0; --bright: 1; }
+/* страница прокручивается, только пока идёт лента; полосы прокрутки не видно */
+.tiles_v4.is-reading { overflow: visible; height: auto; }
+html:has(.tiles_v4) { scrollbar-width: none; }
+html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
 
-/* все миниатюры погашены; горит та, чья история сейчас читается, и та, что под курсором */
-.tiles_v4.has-panel .tiles-grid .tile,
-.tiles_v4.has-panel .tiles-grid.is-dim .tile,
-.tiles_v4.has-panel .tiles-grid.is-dim .tile.is-on {
-  opacity: .3;
-  filter: grayscale(.85);
+.reader {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
 }
 
-.tiles_v4.has-panel .tiles-grid .tile.is-current,
-.tiles_v4.has-panel .tiles-grid .tile:hover,
-.tiles_v4.has-panel .tiles-grid.is-dim .tile.is-current,
-.tiles_v4.has-panel .tiles-grid.is-dim .tile:hover {
-  opacity: 1;
-  filter: none;
+/* экран облака: пустой, сквозь него видно плитки */
+.reader__gap { height: 140vh; }
+.reader__gap_first { height: 100vh; }
+
+/* Окно истории: шире колонки текста, по бокам поля под будущие элементы.
+   Цвет и свечение — как у панели в v1–v3. */
+.reader__sheet {
+  box-sizing: border-box;
+  width: var(--sheet, 1100px);
+  min-height: 100vh;
+  margin: 0 auto;
+  border-radius: 6px;
+  background: #f1f0ec;
+  color: #3a3a38;
+  box-shadow:
+    0 0 2px rgba(241, 240, 236, .7),
+    0 0 7px rgba(241, 240, 236, .55),
+    0 0 22px rgba(241, 240, 236, .45);
+  pointer-events: auto;
 }
 
-.tiles_v4.has-panel .tile.is-current .tile__label { opacity: 0; }
-.tiles_v4.has-panel .tile:hover .tile__label { opacity: 1; }
-
-/* Полоса текста — панель core, поставленная по центру вместо выезда слева: появляется снизу */
-.tiles_v4 .story-panel {
-  left: 50%;
-  width: var(--strip, 680px);
-  border-radius: 6px 6px 0 0;
-  transform: translate(-50%, 48px);
-  opacity: 0;
-  transition:
-    transform .5s cubic-bezier(.16, 1, .3, 1),
-    opacity .35s ease;
+/* колонка текста по центру окна; правило снаружи сильнее :host в story.css */
+.reader__sheet .story-panel__text {
+  padding: 72px calc((100% - var(--text, 640px)) / 2) 120px;
+  border-radius: inherit;
 }
 
-.tiles_v4 .story-panel.is-open {
-  transform: translate(-50%, 0);
-  opacity: 1;
-}
-
-/* Между историями — только маленький контурный кружок со стрелкой вниз */
-.reading__next {
+/* Стрелка вниз в экране облака: прилипает к низу экрана, пока облако на экране, —
+   можно листать дальше, снизу въедет следующая история */
+.reader__next {
+  position: sticky;
+  top: calc(100vh - 56px);
   display: block;
   width: 24px;
   height: 24px;
-  margin: 56px auto 0;
-  color: rgba(58, 58, 56, .45);
+  margin: 0 auto;
+  color: rgba(255, 255, 255, .45);
 }
 
-/* на узком экране полоса во всю ширину, миниатюры под ней не видны */
+.reader__close {
+  position: fixed;
+  top: 14px;
+  right: 16px;
+  z-index: 6;
+  display: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(241, 240, 236, .9);
+  color: #3a3a38;
+  font: 28px/1 "YS Text", sans-serif;
+  cursor: pointer;
+}
+
+.tiles_v4.is-reading .reader__close { display: block; }
+.reader__close:hover { background: #e4e2dc; }
+
 @media (max-width: 760px) {
-  .tiles_v4 .story-panel { width: 100vw; border-radius: 0; }
-  .tiles_v4.has-panel .tiles-grid .tile { opacity: 0; }
+  .reader__sheet { border-radius: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tiles_v4 .tile,
-  .tiles_v4 .tile__screen,
-  .tiles_v4 .story-panel { transition: none; }
+  .tiles_v4 .tiles-grid.is-ready .tile,
+  .tiles_v4 .tile__screen { transition: none; }
 }
