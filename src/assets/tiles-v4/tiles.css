@@ -220,7 +220,7 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
   .reader__sheet { border-radius: 0; }
 }
 
-/* бегунки насыщенности и контраста плиток — в левом нижнем углу, только пока на экране облако */
+/* бегунки насыщенности, контраста и каналов цвета плиток — в левом нижнем углу, только пока на экране облако */
 .tiles_v4 .tile__screen img { filter: var(--tune, none); }
 
 .tune {

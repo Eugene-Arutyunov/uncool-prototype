@@ -665,8 +665,11 @@
     if (event.key === "Escape" && !document.querySelector(".net-theatre")) closeReader();
   });
 
-  /* ---------- Бегунки «насыщенность» и «контраст» ----------
-     Середина — картинки как есть, края — от 0 до двойного значения (контраст — от 0,5 до 1,5).
+  /* ---------- Бегунки «насыщенность», «контраст» и баланс красного, зелёного, синего ----------
+     Середина — картинки как есть, края — от 0 до двойного значения (контраст — от 0,5 до 1,5,
+     каналы цвета — от 0,5 до 1,5: множитель канала, чёрное остаётся чёрным).
+     Каналы — через SVG-фильтр (в CSS отдельного фильтра на канал нет); пока все три в середине,
+     фильтр не подключается.
      Мягче контраст здесь — через brightness, а не contrast(<1): так чёрное поле вокруг экрана
      остаётся чёрным и не проступает серыми прямоугольниками. Значения помнятся в браузере,
      двойной клик по бегунку возвращает середину. */
@@ -686,12 +689,31 @@
   }
   var satRange = slider("Насыщенность", "tilesv4-saturate");
   var conRange = slider("Контраст", "tilesv4-contrast");
+  var rRange = slider("Красный", "tilesv4-red");
+  var gRange = slider("Зелёный", "tilesv4-green");
+  var bRange = slider("Синий", "tilesv4-blue");
   document.body.appendChild(tune);
+  var NS = "http://www.w3.org/2000/svg";
+  var svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("width", "0"); svg.setAttribute("height", "0");
+  svg.setAttribute("aria-hidden", "true");
+  svg.style.position = "absolute";
+  var filt = svg.appendChild(document.createElementNS(NS, "filter"));
+  filt.id = "tune-rgb";
+  filt.setAttribute("color-interpolation-filters", "sRGB");
+  var matrix = filt.appendChild(document.createElementNS(NS, "feColorMatrix"));
+  matrix.setAttribute("type", "matrix");
+  document.body.appendChild(svg);
   function applyTune() {
     var v = satRange.value / 50;                    /* 0..2 */
     var c = 1 + 0.5 * (conRange.value / 50 - 1);    /* 0.5..1.5 */
+    var ch = [rRange, gRange, bRange].map(function (r) { return 1 + 0.5 * (r.value / 50 - 1); });
+    var rgb = ch.some(function (k) { return k !== 1; });
+    matrix.setAttribute("values",
+      ch[0].toFixed(2) + " 0 0 0 0  0 " + ch[1].toFixed(2) + " 0 0 0  0 0 " + ch[2].toFixed(2) + " 0 0  0 0 0 1 0");
     grid.style.setProperty("--tune",
-      "saturate(" + v.toFixed(2) + ") contrast(" + Math.max(1, c).toFixed(2) + ") brightness(" + Math.min(1, c).toFixed(2) + ")");
+      "saturate(" + v.toFixed(2) + ") contrast(" + Math.max(1, c).toFixed(2) + ") brightness(" + Math.min(1, c).toFixed(2) + ")" +
+      (rgb ? " url(#tune-rgb)" : ""));
   }
   applyTune();
 
