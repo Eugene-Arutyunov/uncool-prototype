@@ -47,9 +47,8 @@
 .tiles_v4 .tile[data-layer="2"] { z-index: 3; --par: 8; }
 .tiles_v4 .tile[data-layer="3"] { z-index: 2; --par: 5; }
 .tiles_v4 .tile[data-layer="4"] { z-index: 1; --par: 3; }
-/* миниатюры у открытой истории — поверх разлетающихся */
-.tiles_v4 .tile.is-docked { z-index: 6; }
-.tiles_v4 .tile.is-current { cursor: default; }
+/* миниатюра читаемой истории — поверх всех */
+.tiles_v4 .tile.is-current { z-index: 6; }
 
 /* Сдвигается и поворачивается «экран» внутри плитки. Поворот к наведённой плитке — как в v3:
    перспектива у каждой плитки своя, от её ширины, чтобы плитки разного размера поворачивались одинаково. */
@@ -76,8 +75,7 @@
 /* подпись — у наведённой плитки (ближайшей к курсору), а не только под самим курсором */
 .tiles_v4 .tile .tile__label,
 .tiles_v4 .tile.is-focus .tile__label { opacity: 0; }
-.tiles_v4 .tile.is-hover .tile__label,
-.tiles_v4 .tile.is-docked:not(.is-current):hover .tile__label { opacity: 1; }
+.tiles_v4 .tile.is-hover .tile__label { opacity: 1; }
 
 /* ---------- Лента историй ---------- */
 
@@ -95,6 +93,41 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
 /* экран облака: пустой, сквозь него видно плитки */
 .reader__gap { height: 140vh; }
 .reader__gap_first { height: 100vh; }
+
+/* место в ленте под историю с видео: окна нет, плитка вырастает в ролик; высота — чтобы ролик
+   постоял на экране, пока его листают */
+.reader__sheet.reader__sheet_video {
+  min-height: 0;
+  height: 180vh;
+  background: none;
+  box-shadow: none;
+  pointer-events: none;
+}
+
+/* ролик поверх выросшей плитки; положение и размер ставит tiles.js */
+.reader__video {
+  position: fixed;
+  z-index: 3;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #000;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .3s ease, visibility 0s .3s;
+}
+
+.reader__video.is-shown {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity .3s ease;
+}
+
+.reader__video iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
 
 /* Окно истории: шире колонки текста, по бокам поля под будущие элементы.
    Цвет и свечение — как у панели в v1–v3. */
