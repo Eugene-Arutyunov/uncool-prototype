@@ -92,19 +92,21 @@
   var INTRO_SCALE = 0.3125;
   /* насколько промежуток вокруг плитки-вступления больше, чем между остальными, px: раскладка
      добивается одинакового наименьшего промежутка g, вокруг вступления выходит g + CENTER_EXTRA ≈ 2g */
-  var CENTER_EXTRA = 40;
+  var CENTER_EXTRA = 24;
 
   /* ---------- Облако ---------- */
 
   /* слои: 0 — ближний, 4 — дальний; во сколько раз плитка слоя меньше плитки ближнего */
   var LAYER_SCALE = [1, 0.86, 0.74, 0.64, 0.55];
   /* какую долю окна плитки занимают вместе */
-  var FILL = 0.28;
-  /* наименьший промежуток между плитками и отступ от края окна, px */
-  var MIN_GAP = 32;
+  var FILL = 0.56;
+  /* сколько плиток заметно крупнее остальных и во сколько раз */
+  var BIG_COUNT = 6;
+  var BIG_SCALE = 1.9;
+  /* Промежутки небольшие; плитки могут слегка наезжать друг на друга — не больше чем на OVERLAP px.
+     Если не помещаются и так, все плитки чуть уменьшаются. */
+  var OVERLAP = 12;
   var EDGE = 24;
-  /* сколько случайных мест пробует каждая плитка */
-  var TRIES = 60;
 
   /* случайные числа с постоянным зерном: облако одинаковое при каждой загрузке */
   function random(seed) {
@@ -124,9 +126,14 @@
       var j = Math.floor(rnd() * (i + 1)), t = layers[i];
       layers[i] = layers[j]; layers[j] = t;
     }
+    /* несколько плиток заметно крупнее остальных; они на ближних слоях, чтобы при наезде
+       лежать сверху */
+    var big = items.filter(function (it) { return !it.center; }).map(function (it) { return { it: it, r: rnd() }; })
+      .sort(function (a, b) { return a.r - b.r; }).slice(0, BIG_COUNT).map(function (x) { return x.it; });
     items.forEach(function (it, i) {
-      it.layer = it.center ? 0 : layers[i];
-      it.k = it.center ? INTRO_SCALE : (0.8 + rnd() * 0.5) * LAYER_SCALE[it.layer];
+      var isBig = big.indexOf(it) >= 0;
+      it.layer = it.center ? 0 : isBig ? i % 2 : layers[i];
+      it.k = it.center ? INTRO_SCALE : (0.75 + rnd() * 0.6) * LAYER_SCALE[it.layer] * (isBig ? BIG_SCALE : 1);
       it.el.dataset.layer = it.layer;
     });
   })();
@@ -138,10 +145,7 @@
     return Math.max(dx, dy);
   }
 
-  /* во сколько раз плитки крупнее, чем в первой версии облака, и какой промежуток тогда допустим, px */
-  var GROW = 1.2;
-  var GROWN_GAP = 16;
-  /* сколько раскладок с разным зерном пробуется для увеличенных плиток и сколько мест у каждой плитки */
+  /* сколько раскладок с разным зерном пробуется и сколько мест у каждой плитки */
   var SEEDS = 12;
   var GROWN_TRIES = 200;
 
@@ -177,28 +181,25 @@
     return { placed: placed, worst: worst };
   }
 
-  /* Размер плиток считается, как в первой версии облака (FILL, промежуток не меньше MIN_GAP),
-     и увеличивается в GROW раз. Крупные плитки раскладываются с разными зёрнами, берётся раскладка
-     с самым большим наименьшим промежутком; если и он меньше GROWN_GAP, плитки чуть уменьшаются. */
+  /* Размер плиток — такой, чтобы вместе они занимали долю FILL окна. Раскладка пробуется с разными
+     зёрнами, берётся та, где наименьший промежуток больше всего; если плитки наезжают сильнее
+     OVERLAP, все чуть уменьшаются. */
   function cloud(W, H) {
     var area = items.reduce(function (sum, it) { return sum + it.k * it.k; }, 0);
     var base = Math.sqrt(FILL * W * H / area);
     var order = items.filter(function (it) { return !it.center; }).sort(function (a, b) { return b.k - a.k; });
-    for (var n = 0; n < 20 && attempt(order, base, 7, TRIES, W, H).worst < MIN_GAP; n++) base *= 0.93;
-    base *= GROW;
     var result = null;
-    for (var shrink = 0; shrink < 20; shrink++) {
+    for (var shrink = 0; shrink < 30; shrink++) {
       result = null;
       for (var seed = 1; seed <= SEEDS; seed++) {
         var p = attempt(order, base, seed, GROWN_TRIES, W, H);
         if (!result || p.worst > result.worst) result = p;
       }
-      if (result.worst >= GROWN_GAP) break;
+      if (result.worst >= -OVERLAP) break;
       base *= 0.97;
     }
     return result.placed;
   }
-
 
   /* ---------- Чтение: лента по прокрутке страницы ----------
      В ленте по очереди: экран облака (пустой промежуток, сквозь него видно плитки), окно истории,
