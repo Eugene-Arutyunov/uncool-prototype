@@ -225,25 +225,6 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
   .reader__sheet { border-radius: 0; }
 }
 
-/* модульная сетка на 12 колонок поверх всего (клавиша G) — только для разметки, нажатия не ловит */
-.grid12 {
-  position: fixed;
-  inset: 0 24px;
-  z-index: 50;
-  display: grid;
-  grid-template-columns: repeat(12, 1fr);
-  column-gap: 24px;
-  pointer-events: none;
-}
-
-.grid12[hidden] { display: none; }
-
-.grid12__col {
-  background: rgba(255, 60, 60, .07);
-  border-left: 1px solid rgba(255, 60, 60, .35);
-  border-right: 1px solid rgba(255, 60, 60, .35);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .tiles_v4 .tiles-grid.is-ready .tile,
   .tiles_v4 .tile__screen { transition: none; }
