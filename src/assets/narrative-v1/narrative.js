@@ -12,12 +12,9 @@
   — значка-вступления в центре облака нет. Начало страницы — обычный блок в потоке (.intro): текст
     «30 историй Яндекса» и под заголовком звёздное небо высотой в экран; всё просто уезжает при прокрутке.
     Дальше облако плиток (истории до EARLY_YEAR включительно) и лента;
-  — в ленте по годам между историями стоят артефакты (не истории): эволюция логотипа (1997),
-    «Народные сайты» и «Первая реклама» (2000). У них нет белого окна: на своём месте в ленте —
-    пустое место, а сам артефакт лежит вне потока и ведёт себя, как описал Женя: догоняет прокрутку
-    с задержкой, внизу экрана чуть крупнее, уходя вверх — чуть мельче. Логотип перетекает (logo-morph.js),
-    на рекламе время от времени помехи, как на старом телевизоре, по нажатию играет ролик;
-    «Народные сайты» — в старом компьютере. В облаке артефактов нет;
+  — в облаке среди плиток — анимированные артефакты: эволюция логотипа (холст с перетеканием логотипов,
+    logo-morph.js, вместо картинки «Яndex»), «Первая реклама» (время от времени помехи, как на старом
+    телевизоре) и «Народные сайты» (narod.ru в старом компьютере). Реклама и Народ — обычные истории в ленте;
   — стрелок вниз нет;
   — сверху интерфейс yandex.ru/company в тёмной теме (шапка, «‹ О компании»), разметка — в index.njk.
 */
@@ -50,19 +47,49 @@
 
   var items = core.nodes.map(function (n) { return { node: n, el: n.el, ratio: n.ratio }; });
 
-  /* окошка с логотипом в облаке нет: логотип — артефакт «эволюция логотипа» на втором экране */
+  /* Окошко с логотипом — эволюция логотипа: вместо картинки холст, на котором логотипы перетекают друг
+     в друга (logo-morph.js). Не история: нажатие ничего не открывает. Поля расстояний для перетекания
+     считаются пару секунд — начинаем сразу после загрузки страницы. */
+  var LOGO_RATIO = 640 / 360;
+  var logoCanvas = h("canvas", "tile__canvas");
+  logoCanvas.width = 640; logoCanvas.height = 360;
+  (function () {
+    var el = h("div", "tile tile_logo tile_morph");
+    el.setAttribute("role", "img");
+    el.setAttribute("aria-label", "Эволюция логотипа Яндекса");
+    var screen = el.appendChild(h("span", "tile__screen"));
+    screen.appendChild(logoCanvas);
+    screen.style.aspectRatio = LOGO_RATIO.toFixed(4);
+    screen.appendChild(h("span", "tile__label", "Эволюция логотипа"));
+    items.push({ node: null, el: el, ratio: LOGO_RATIO });
+  })();
+  window.addEventListener("load", function () {
+    setTimeout(function () { if (window.LogoMorph) window.LogoMorph(logoCanvas, "/assets/narrative-v1/logo-morph/"); }, 300);
+  });
+
+  /* «Народные сайты» в нарративе — narod.ru на экране старого компьютера (картинка со свечением, как
+     у остальных плиток; геометрия «экрана» — как в core.js: поле 15% вокруг не входит в размер плитки) */
+  function setTileImage(it, src, w, hh) {
+    var pad = Math.min(w, hh) * 0.15 / 1.3, sw = w - 2 * pad, sh = hh - 2 * pad;
+    var img = it.el.querySelector(".tile__image");
+    img.src = src;
+    img.style.width = (w / sw * 100).toFixed(3) + "%";
+    img.style.height = (hh / sh * 100).toFixed(3) + "%";
+    img.style.left = (-pad / sw * 100).toFixed(3) + "%";
+    img.style.top = (-pad / sh * 100).toFixed(3) + "%";
+    it.ratio = it.node.ratio = sw / sh;
+    it.el.querySelector(".tile__screen").style.aspectRatio = it.ratio.toFixed(4);
+  }
+  items.forEach(function (it) {
+    if (it.node && it.node.label === "Народные сайты") setTileImage(it, "/assets/tiles/narodnye-sayty.jpg", 900, 757);
+  });
 
   /* ---------- Облако ---------- */
 
   /* в облаке — только истории до этого года включительно (и логотип); остальные плитки ждут под
      экраном и появляются только миниатюрой у своей истории */
   var EARLY_YEAR = 2009;
-  /* артефакты — не истории: живут на втором экране, в облако и ленту не попадают */
-  var ARTIFACT_STORIES = ["Народные сайты", "Первая реклама"];
-  items.forEach(function (it) {
-    it.artifact = !!it.node && ARTIFACT_STORIES.indexOf(it.node.label) >= 0;
-    it.late = !!it.node && (it.node.year > EARLY_YEAR || it.artifact);
-  });
+  items.forEach(function (it) { it.late = !!it.node && it.node.year > EARLY_YEAR; });
 
   /* слои: 0 — ближний, 4 — дальний; во сколько раз плитка слоя меньше плитки ближнего */
   var LAYER_SCALE = [1, 0.86, 0.74, 0.64, 0.55];
@@ -269,131 +296,6 @@
     });
   }
 
-  /* ---------- Артефакты ----------
-     Не истории: стоят в ленте по году между историями, но без белого окна. В ленте у артефакта —
-     пустое место (.reader__sheet_artifact), а сам он лежит вне потока, в неподвижном слое .artifacts
-     под облаком. Его положение считает frame(): по месту в ленте, с задержкой ~0,9 с (transition в
-     narrative.css); масштаб — от положения на экране: внизу ×(1 + ART_SCALE), вверху ×(1 − ART_SCALE).
-     x — доля ширины окна (левый край), w — доля ширины, maxW — предел, px. */
-  var ART_SCALE = 0.04;
-  var artifactsLayer = h("div", "artifacts");
-  document.body.insertBefore(artifactsLayer, reader);
-
-  function storyNode(label) { return core.stories.filter(function (n) { return n.label === label; })[0]; }
-
-  /* эволюция логотипа — не история, своя запись в ленте; год — первого логотипа */
-  var logoNode = { id: "logo-evolution", type: "artifact", label: "Эволюция логотипа", year: 1997, story: {} };
-  var ARTIFACTS = {
-    "Эволюция логотипа": { x: null, w: 0.42, maxW: 640, make: makeLogo },
-    "Народные сайты": { x: 0.56, w: 0.3, maxW: 460, make: makeNarod },
-    "Первая реклама": { x: 0.14, w: 0.34, maxW: 520, make: makeAd },
-  };
-  function artifactSpec(node) { return ARTIFACTS[node.label] && (node === logoNode || node.type === "story") ? ARTIFACTS[node.label] : null; }
-  /* что идёт в ленту: истории и артефакты */
-  var ribbonNodes = core.stories.concat([logoNode]);
-
-  /* холст перетекания готовится сразу после загрузки (поля расстояний считаются пару секунд), чтобы к
-     моменту, когда артефакт доедет до экрана, всё было готово и прокрутка не подтормаживала */
-  var logoCanvas = h("canvas", "artifact__canvas");
-  logoCanvas.width = 640; logoCanvas.height = 360;
-  window.addEventListener("load", function () {
-    setTimeout(function () { if (window.LogoMorph) window.LogoMorph(logoCanvas, "/assets/narrative-v1/logo-morph/"); }, 300);
-  });
-
-  function makeLogo(el) {
-    el.appendChild(logoCanvas);
-    el.appendChild(h("span", "artifact__label", "Эволюция логотипа, 1997–2021"));
-    return 640 / 360;
-  }
-
-  /* «Народные сайты» — narod.ru на экране старого компьютера (картинка со свечением, чёрное поле — часть картинки) */
-  function makeNarod(el, node) {
-    var img = el.appendChild(h("img", "artifact__image"));
-    img.src = "/assets/tiles/narodnye-sayty.jpg";
-    img.alt = "";
-    el.appendChild(h("span", "artifact__label", node.label + ", " + node.year));
-    return 900 / 757;
-  }
-
-  /* «Первая реклама» — кадр ролика; время от времени помехи, как на старом телевизоре: «снег» поверх,
-     картинка дёргается и по ней бежит полоса. По нажатию ролик играет прямо здесь. */
-  function makeAd(el, node, a) {
-    var screenEl = el.appendChild(node.el.querySelector(".tile__screen").cloneNode(true));
-    screenEl.querySelectorAll(".tile__label").forEach(function (l) { l.remove(); });
-    var noise = screenEl.appendChild(h("canvas", "artifact__static"));
-    noise.width = 160; noise.height = 90;
-    el.appendChild(h("span", "artifact__label", node.label + ", " + node.year));
-    el.classList.add("artifact_video");
-    var nctx = noise.getContext("2d"), img = nctx.createImageData(160, 90);
-    function snow() {
-      for (var i = 0; i < img.data.length; i += 4) {
-        var v = Math.random() * 255;
-        img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255;
-      }
-      nctx.putImageData(img, 0, 0);
-    }
-    var until = 0, next = performance.now() + 1500;
-    (function tick(now) {
-      requestAnimationFrame(tick);
-      if (!a.onScreen || el.classList.contains("is-playing") || still.matches) {
-        el.classList.remove("is-glitch");
-        return;
-      }
-      if (now > next) { until = now + 180 + Math.random() * 380; next = until + 2200 + Math.random() * 4200; }
-      var on = now < until;
-      el.classList.toggle("is-glitch", on);
-      if (on) {
-        snow();
-        screenEl.style.setProperty("--jx", ((Math.random() - 0.5) * 10).toFixed(1) + "px");
-        screenEl.style.setProperty("--bar", (Math.random() * 100).toFixed(0) + "%");
-      }
-    })(performance.now());
-    el.addEventListener("click", function () {
-      if (el.classList.contains("is-playing")) return;
-      el.classList.add("is-playing");
-      var frameEl = h("iframe", "artifact__video");
-      frameEl.src = "https://www.youtube-nocookie.com/embed/" + node.story.video + "?autoplay=1&rel=0&playsinline=1";
-      frameEl.title = node.label;
-      frameEl.allow = "autoplay; fullscreen; picture-in-picture";
-      frameEl.allowFullscreen = true;
-      screenEl.appendChild(frameEl);
-    });
-    return node.ratio;
-  }
-
-  function makeArtifact(node, block) {
-    var spec = artifactSpec(node);
-    var el = artifactsLayer.appendChild(h(spec.make === makeAd ? "button" : "div", "artifact"));
-    if (spec.make === makeAd) el.type = "button";
-    el.setAttribute("aria-label", node.label + ", " + node.year);
-    var a = { el: el, block: block, spec: spec, onScreen: false };
-    a.ratio = spec.make(el, node, a);
-    return a;
-  }
-
-  function placeArtifacts(W, H) {
-    sheets.forEach(function (s) {
-      var a = s.artifact;
-      if (!a) return;
-      var w = Math.min(a.spec.maxW, a.spec.w * W);
-      var hh = w / a.ratio;
-      var r = a.block.getBoundingClientRect();
-      var x = a.spec.x === null ? (W - w) / 2 : a.spec.x * W;
-      var y = r.top + (r.height - hh) / 2;
-      var mid = (y + hh / 2) / H;
-      var k = 1 + ART_SCALE * Math.max(-1, Math.min(1, (mid - 0.5) * 2));
-      a.onScreen = y < H && y + hh > 0;
-      a.el.style.width = w.toFixed(1) + "px";
-      a.el.style.transform = "translate3d(" + x.toFixed(1) + "px," + y.toFixed(1) + "px,0) scale(" + k.toFixed(4) + ")";
-      /* далеко ушедший ролик останавливаем */
-      if (Math.abs(y) > 2 * H && a.el.classList.contains("is-playing")) {
-        a.el.classList.remove("is-playing");
-        var f = a.el.querySelector(".artifact__video");
-        if (f) f.remove();
-      }
-    });
-  }
-
   function fitTitle() {
     if (!heroTitle) return;
     var W = document.documentElement.clientWidth;
@@ -414,16 +316,6 @@
   }
 
   function addSheet(node) {
-    /* артефакт: в ленте только пустое место, сам он — в слое .artifacts */
-    if (artifactSpec(node)) {
-      var block = h("div", "reader__sheet reader__sheet_artifact");
-      block.dataset.story = node.label + ", " + node.year;
-      reader.appendChild(block);
-      reader.appendChild(gap(false));
-      sheets.push({ node: node, el: block, video: null, artifact: makeArtifact(node, block) });
-      queue = queue.filter(function (n) { return n !== node; });
-      return;
-    }
     /* у истории с видео вместо окна с текстом — пустое место в ленте: её плитка сама вырастает в ролик */
     var video = node.story.video;
     var el = h(video ? "div" : "article", video ? "reader__sheet reader__sheet_video" : "reader__sheet");
@@ -439,11 +331,10 @@
      так что листать можно и без нажатия. */
   function startRibbon() {
     reader.textContent = "";
-    sheets.forEach(function (s) { if (s.artifact) s.artifact.el.remove(); });
     sheets = [];
     firstGap = reader.appendChild(gap(true));
     fitTitle();
-    queue = chrono(ribbonNodes);
+    queue = chrono(core.stories);
     document.body.classList.add("is-reading");
     more();
   }
@@ -454,14 +345,13 @@
     var keep = 0;
     sheets.forEach(function (s, i) { if (s.el.getBoundingClientRect().bottom < window.innerHeight / 2) keep = i + 1; });
     sheets.splice(keep).forEach(function (s) {
-      if (s.artifact) s.artifact.el.remove();
       var next = s.el.nextSibling;
       s.el.remove();
       if (next) next.remove();
     });
     /* дальше — по годам от выбранной; потом непрочитанные более ранние; прочитанное не повторяется */
     var read = sheets.map(function (s) { return s.node; });
-    var rest = chrono(ribbonNodes).filter(function (n) { return n !== node && read.indexOf(n) < 0; });
+    var rest = chrono(core.stories).filter(function (n) { return n !== node && read.indexOf(n) < 0; });
     var at = rest.filter(function (n) { return n.year < node.year || (n.year === node.year && String(n.label).localeCompare(String(node.label), "ru") < 0); }).length;
     queue = rest.slice(at).concat(rest.slice(0, at));
     addSheet(node);
@@ -525,7 +415,6 @@
        (меряем само место в ленте: 100vh и innerHeight бывают разными). */
     var gapTop = firstGap ? firstGap.getBoundingClientRect().top : 0;
     lift = Math.max(0, gapTop);
-    placeArtifacts(W, H);
     items.forEach(function (it) {
       var c = it.home;
       if (!c) return;
@@ -564,7 +453,7 @@
       }
       y += lift;
       /* поздние плитки видно, только пока они — миниатюра читаемой истории */
-      if (it.late) fade = best && it.node === best.s.node && !it.artifact ? Math.min(fade, t) : 0;
+      if (it.late) fade = best && it.node === best.s.node ? Math.min(fade, t) : 0;
       var st = it.el.style;
       st.width = w.toFixed(1) + "px";
       st.setProperty("--x", x.toFixed(1) + "px");
@@ -746,7 +635,7 @@
       grid.style.setProperty("--my", ((event.clientY / window.innerHeight) * 2 - 1).toFixed(3));
     }
     /* над окном истории или кнопкой — не облако */
-    var over = event.target.closest && event.target.closest(".reader__sheet, .reader__video, .reader__caption, .header, .narrative-crumbs, .artifact");
+    var over = event.target.closest && event.target.closest(".reader__sheet, .reader__video, .reader__caption, .header, .narrative-crumbs");
     if (!cloudShown() || over) { hover(null); return; }
     hover(nearest(event.clientX, event.clientY), event.clientX, event.clientY);
   }, { passive: true });
@@ -755,7 +644,7 @@
   /* Нажатия разбирает v4 сам (в фазе перехвата, до core): по плиткам и по облаку — открыть
      наведённую историю; по окну истории — ничего. */
   document.addEventListener("click", function (event) {
-    if (event.target.closest(".reader__sheet, .reader__video, .reader__caption, .net-theatre, .header, .narrative-crumbs, .artifact")) return;
+    if (event.target.closest(".reader__sheet, .reader__video, .reader__caption, .net-theatre, .header, .narrative-crumbs")) return;
     event.stopPropagation();
     event.preventDefault();
     /* первый экран: нажатия ничего не делают */
@@ -786,6 +675,37 @@
     columns.hidden = !columns.hidden;
     try { localStorage.setItem(GRID_KEY, columns.hidden ? "off" : "on"); } catch (e) {}
   });
+
+  /* «Первая реклама» в облаке: время от времени помехи, как на старом телевизоре — «снег» поверх кадра,
+     кадр дёргается вбок, по нему бежит светлая полоса (narrative.css). Только пока плитка видна
+     и ролик не открыт. */
+  (function () {
+    var ad = items.filter(function (it) { return it.node && it.node.story.video; })[0];
+    if (!ad) return;
+    var screenEl = ad.el.querySelector(".tile__screen");
+    var noise = screenEl.insertBefore(h("canvas", "tile__static"), screenEl.querySelector(".tile__label"));
+    noise.width = 160; noise.height = 90;
+    var nctx = noise.getContext("2d"), img = nctx.createImageData(160, 90);
+    var until = 0, next = performance.now() + 1500;
+    (function tick(now) {
+      requestAnimationFrame(tick);
+      var r = ad.el.getBoundingClientRect();
+      var shown = r.bottom > 0 && r.top < window.innerHeight && ad.el.style.opacity !== "0" &&
+        !document.querySelector(".reader__video.is-shown") && !still.matches;
+      if (!shown) { ad.el.classList.remove("is-glitch"); return; }
+      if (now > next) { until = now + 180 + Math.random() * 380; next = until + 2200 + Math.random() * 4200; }
+      var on = now < until;
+      ad.el.classList.toggle("is-glitch", on);
+      if (!on) return;
+      for (var i = 0; i < img.data.length; i += 4) {
+        var v = Math.random() * 255;
+        img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255;
+      }
+      nctx.putImageData(img, 0, 0);
+      screenEl.style.setProperty("--jx", ((Math.random() - 0.5) * 8).toFixed(1) + "px");
+      screenEl.style.setProperty("--bar", (Math.random() * 100).toFixed(0) + "%");
+    })(performance.now());
+  })();
 
   /* лента (и первый экран) — до первой раскладки облака: иначе плитки в первом кадре встают на второй
      экран без поправки на первый и потом съезжают вниз */
