@@ -140,6 +140,15 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
   pointer-events: none;
 }
 
+/* место в ленте под артефакт: окна нет, сам артефакт — в слое .artifacts */
+.reader__sheet.reader__sheet_artifact {
+  min-height: 0;
+  height: 110vh;
+  background: none;
+  box-shadow: none;
+  pointer-events: none;
+}
+
 /* ролик поверх выросшей плитки; положение и размер ставит tiles.js */
 .reader__video {
   position: fixed;
@@ -240,13 +249,14 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
 }
 
 /* ---------- Начало страницы ----------
-   .intro — обычный блок в потоке перед лентой: два экрана, текст и звёзды просто прокручиваются.
+   .intro — обычный блок в потоке перед лентой: текст и под заголовком звёздное небо высотой в экран
+   (высоту блока и места звёзд ставит narrative.js); всё просто прокручивается.
    Лежит под артефактами и облаком (слои по порядку: .intro 0, .artifacts 1, плитки 2, лента 3,
    плитки поверх дочитанной истории 4, ролик 5, шапка 20; отрицательных нет — иначе нажатия ловит body). */
 .intro {
   position: relative;
   z-index: 0;
-  height: 200vh;
+  min-height: 100vh;
   pointer-events: none;
 }
 
@@ -328,8 +338,9 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
   left: calc(max(0px, (100vw - var(--section-max-width, 1368px)) / 2) + var(--layout-padding-horizontal, 36px));
 }
 
-/* ---------- Артефакты второго экрана ----------
-   Вне потока: неподвижный слой между звёздами и облаком. Положение и масштаб ставит narrative.js;
+/* ---------- Артефакты (не истории) ----------
+   Стоят в ленте между историями, но вне потока: неподвижный слой под облаком. Положение и масштаб
+   ставит narrative.js по месту артефакта в ленте;
    догоняют прокрутку с задержкой ~0,9 с, как плитки. Без белой подложки: картинки со свечением,
    эволюция логотипа — прозрачный холст. При наведении чуть приближаются. */
 .artifacts {
@@ -374,6 +385,36 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
 }
 
 .artifact_video { cursor: pointer; }
+
+.artifact__image { display: block; width: 100%; height: auto; }
+
+/* Помехи старого телевизора на «Первой рекламе»: «снег» поверх кадра, кадр дёргается вбок,
+   по нему бежит светлая полоса. Включает narrative.js на доли секунды раз в несколько секунд. */
+.artifact__static {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  opacity: 0;
+  mix-blend-mode: screen;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.artifact.is-glitch .artifact__static { opacity: .45; }
+.artifact.is-glitch .tile__screen { transform: translateX(var(--jx, 0)) skewX(1.5deg); filter: contrast(1.4) saturate(.6); }
+
+.artifact.is-glitch .tile__screen::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--bar, 40%);
+  height: 12%;
+  background: linear-gradient(rgba(255, 255, 255, 0), rgba(255, 255, 255, .35), rgba(255, 255, 255, 0));
+  pointer-events: none;
+}
 
 .artifact__video {
   position: absolute;
