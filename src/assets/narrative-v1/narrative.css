@@ -29,7 +29,7 @@
   position: absolute;
   top: 0;
   left: 0;
-  transform: translate3d(var(--x, 0), var(--y, 0), 0) rotate(var(--rz, 0deg));
+  transform: translate3d(var(--x, 0), var(--y, 0), 0);
 }
 
 .tiles_v4 .tiles-grid.is-ready .tile {

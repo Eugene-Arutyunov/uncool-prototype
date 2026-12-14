@@ -19,7 +19,10 @@
     телевизоре) и «Народные сайты» (narod.ru в старом компьютере). Окна с текстом у них нет: реклама
     в ленте вырастает в ролик YouTube, логотип и Народ — на весь экран (FULL);
   — в конце первой истории — две картинки со ссылками-вопросами на «Имя «Яндекс»» и «Библию» (STORY_LINKS);
-  — после первой истории плитки не возвращаются в облако, а проезжают рядом по дуге (arcState);
+  — плитки разлетаются в стороны только при появлении первой истории; в остальное время облако лежит
+    в экранах облака ленты и просто прокручивается вместе с ними;
+  — после первой истории справа выезжает стопка из пяти плиток и раскладывается по дуге (arcState);
+  — любая плитка на экране нажимается в любой момент и открывает свою историю (hit);
   — стрелок вниз нет;
   — сверху интерфейс yandex.ru/company в тёмной теме (шапка, «‹ О компании»), разметка — в index.njk.
 */
@@ -422,6 +425,13 @@
   /* Нажатие на историю: всё, что в ленте ниже открытого экрана облака, убирается, следующей встаёт
      выбранная, за ней — очередь по годам. Страница едет к выбранной. */
   function open(node, from) {
+    /* история уже в ленте — просто к ней */
+    var already = sheets.filter(function (s) { return s.node === node; })[0];
+    if (already) {
+      var at = already.el.getBoundingClientRect().top + window.scrollY;
+      window.scrollTo({ top: at - window.innerHeight * 0.08, behavior: still.matches ? "auto" : "smooth" });
+      return;
+    }
     var keep = 0;
     sheets.forEach(function (s, i) {
       /* ссылка из истории: сама история остаётся в ленте */
@@ -477,19 +487,18 @@
   var offsets = [], shownEra = 0;
 
   /* ---------- Дуга после первой истории ----------
-     Как Index на kunuminst.org: плитки облака до 2009 года одной высоты стоят в ряд по пологой дуге
-     (в середине выше, к краям ниже, каждая наклонена по дуге). Ряд выезжает снизу и по мере прокрутки
-     едет справа налево и вверх. Когда снизу показывается окно следующей истории, её плитка стоит
-     посередине и горит, остальные гаснут; дальше ряд быстрее уходит вверх за край.
-     Ряд замкнут в кольцо, как там же: уехавшая за левый край плитка возвращается справа (далеко за
-     краем экрана и без перелёта).
+     После первой истории справа снизу выезжает стопка из пяти плиток (ARC_LABELS) и по мере прокрутки
+     раскладывается справа налево по пологой дуге (в середине выше, к краям ниже); плитки не наклоняются
+     и в сторону не едут — ряд просто поднимается с прокруткой. Когда снизу показывается окно следующей
+     истории, её плитка горит, остальные гаснут; дальше ряд быстрее уходит вверх за край.
      d — сколько прокручено от появления экрана дуги внизу, G — от его верха до окна следующей истории. */
+  var ARC_LABELS = ["Имя «Яндекс»", "Библия", "Народные сайты", "Директ: запуск", "ШАД"];
   /* высота плиток в ряду (доля экрана, пределы px), промежуток, прогиб дуги (доля экрана) */
-  var ARC_H = 0.2, ARC_MIN = 110, ARC_MAX = 190, ARC_GAP = 20, ARC_SAG = 0.08;
+  var ARC_H = 0.2, ARC_MIN = 110, ARC_MAX = 190, ARC_GAP = 24, ARC_SAG = 0.08;
   /* где стоит середина ряда, когда появляется окно следующей истории (доля экрана сверху) */
   var ARC_AT = 0.45;
-  /* сдвиг влево на px прокрутки; скорость ухода вверх после появления окна */
-  var ARC_SLIDE = 0.6, ARC_EXIT = 1.2;
+  /* скорость ухода вверх после появления окна; к какой доле G стопка разложена; задержка между плитками */
+  var ARC_EXIT = 1.2, ARC_DEAL = 0.75, ARC_STAGGER = 0.12;
   /* насколько гаснут остальные плитки */
   var ARC_DIM = 0.85;
 
@@ -499,29 +508,37 @@
     var next = arcGap.nextSibling;
     var G = next.getBoundingClientRect().top - top, d = H - top;
     if (d <= 0) return null;
+    var row = ARC_LABELS.map(function (label) {
+      return items.filter(function (it) { return it.node && it.node.label === label; })[0];
+    }).filter(Boolean);
     var ch = Math.max(ARC_MIN, Math.min(ARC_MAX, H * ARC_H)), sag = H * ARC_SAG;
+    var sum = row.reduce(function (a, it) { return a + ch * it.ratio; }, 0), gaps = ARC_GAP * (row.length - 1);
+    if (sum + gaps > W - 2 * EDGE) ch *= (W - 2 * EDGE - gaps) / sum;
+    var total = row.reduce(function (a, it) { return a + ch * it.ratio; }, 0) + gaps;
     var rowY = d < G ? H + ch - (H * (1 - ARC_AT) + ch) * d / G : H * ARC_AT - ARC_EXIT * (d - G);
     if (rowY < -ch - sag - 60) return null;
-    var row = chrono(items.filter(function (it) { return it.era === 0 && it.node; }).map(function (it) { return it.node; }))
-      .map(function (n) { return items.filter(function (it) { return it.node === n; })[0]; });
     var litSheet = sheets.filter(function (s) { return s.el === next; })[0];
-    var lit = litSheet ? litSheet.node : null;
-    var left = 0, pos = {}, litMid = null;
-    row.forEach(function (it) {
+    var deal = clamp01(d / (ARC_DEAL * G)), n = row.length;
+    var left = (W - total) / 2, pos = {};
+    row.forEach(function (it, i) {
       var w = ch * it.ratio;
-      pos[it.node.id] = { left: left, w: w };
-      if (it.node === lit) litMid = left + w / 2;
+      /* в стопке справа плитки чуть сдвинуты друг относительно друга; первой ложится крайняя правая */
+      var stack = W - EDGE - w - (n - 1 - i) * 8;
+      var k = ease(clamp01((deal - (n - 1 - i) * ARC_STAGGER) / (1 - (n - 1) * ARC_STAGGER)));
+      pos[it.node.id] = { x: lerp(stack, left, k), w: w, i: i };
       left += w + ARC_GAP;
     });
-    if (litMid === null) litMid = left / 2;
     return {
-      rowY: rowY, ch: ch, sag: sag, pos: pos, lit: lit, length: left,
-      shift: litMid - W / 2 + ARC_SLIDE * (d - G),
+      rowY: rowY, ch: ch, sag: sag, pos: pos, lit: litSheet ? litSheet.node : null,
       dim: clamp01((d - (G - 0.25 * H)) / (0.25 * H)),
     };
   }
 
   /* артефакт на весь экран: наибольший размер, который помещается под шапкой */
+  function sheetOf(el) {
+    return el ? sheets.filter(function (s) { return s.el === el; })[0] : null;
+  }
+
   function fullRect(W, H, ratio) {
     var aw = W - 2 * EDGE, ah = H - TOP - EDGE;
     var w = Math.min(aw, ah * ratio), hh = w / ratio;
@@ -551,21 +568,25 @@
     var t = ease(bt);
     var sw = sheetWidth(W);
     var side = (W - sw) / 2;
-    /* Облако десятилетия поднимается вместе со своим экраном в ленте: пока до экрана не докрутили, плитки
-       ниже на столько, сколько осталось (меряем само место в ленте: 100vh и innerHeight бывают разными).
-       Когда снизу въезжает экран следующего десятилетия, облако уезжает вверх вместе с прокруткой. */
-    var tops = [];
-    for (var e = 0; e < ERAS; e++) {
-      var g = eraGaps[e];
-      tops[e] = g && g.isConnected ? g.getBoundingClientRect().top : Infinity;
-    }
+    /* Облако лежит в каждом экране облака ленты, как обычное содержимое: появляется и уходит вместе
+       с прокруткой, уже на своих местах (меряем само место в ленте: 100vh и innerHeight бывают разными).
+       Облако экрана — десятилетия истории, которая идёт за ним. Для каждого десятилетия берётся его экран,
+       ближайший к своему месту. */
+    var bestPos = [], nearestAll = Infinity;
     shownEra = 0;
-    for (e = 0; e < ERAS; e++) {
-      var next = Infinity;
-      for (var n = e + 1; n < ERAS; n++) next = Math.min(next, tops[n]);
-      var o = tops[e] === Infinity ? 2 * H : Math.max(0, tops[e]) + Math.min(0, next - H);
-      offsets[e] = Math.max(-1.3 * H, Math.min(1.3 * H, o));
-      if (tops[e] <= H / 2) shownEra = e;
+    [].forEach.call(reader.children, function (g) {
+      if (!g.classList.contains("reader__gap") || g === arcGap) return;
+      var ge = 0;
+      if (g !== firstGap) {
+        var sh = sheetOf(g.nextSibling) || sheetOf(g.previousSibling);
+        ge = sh ? eraOf(sh.node) : 0;
+      }
+      var pos = g.getBoundingClientRect().top + (g === firstGap ? 0 : 0.2 * H);
+      if (bestPos[ge] === undefined || Math.abs(pos) < Math.abs(bestPos[ge])) bestPos[ge] = pos;
+      if (Math.abs(pos) < nearestAll) { nearestAll = Math.abs(pos); shownEra = ge; }
+    });
+    for (var e = 0; e < ERAS; e++) {
+      offsets[e] = bestPos[e] === undefined ? 2 * H : Math.max(-1.3 * H, Math.min(1.3 * H, bestPos[e]));
     }
     var arc = arcState(W, H);
     arcOn = !!arc;
@@ -576,31 +597,20 @@
       it.arc = null;
       if (p) {
         /* плитка в ряду по дуге */
-        var raw = p.left + p.w / 2 - arc.shift - W / 2 + arc.length / 2;
-        var lap = Math.floor(raw / arc.length);
-        var xc = W / 2 + raw - lap * arc.length - arc.length / 2, nx = (xc - W / 2) / (W / 2);
-        /* перескочила на другой край кольца — без перелёта через экран */
-        if (it.lap !== undefined && it.lap !== lap) {
-          it.el.style.transition = "none";
-          setTimeout(function () { it.el.style.transition = ""; }, 60);
-        }
-        it.lap = lap;
+        var xc = p.x + p.w / 2, nx = (xc - W / 2) / (W / 2);
         var yc = arc.rowY + arc.sag * nx * nx;
-        var rz = Math.atan(2 * arc.sag * nx / (W / 2)) * 180 / Math.PI;
         var lit = it.node === arc.lit;
-        it.arc = { x: xc - p.w / 2, y: yc - arc.ch / 2, w: p.w, h: arc.ch };
+        it.arc = { x: p.x, y: yc - arc.ch / 2, w: p.w, h: arc.ch };
         var sa = it.el.style;
         sa.width = p.w.toFixed(1) + "px";
         sa.setProperty("--x", it.arc.x.toFixed(1) + "px");
         sa.setProperty("--y", it.arc.y.toFixed(1) + "px");
-        sa.setProperty("--rz", rz.toFixed(2) + "deg");
         sa.setProperty("--persp", (p.w * 5).toFixed(0) + "px");
         sa.opacity = lit ? "" : (1 - ARC_DIM * arc.dim).toFixed(3);
         it.el.classList.toggle("is-current", lit && arc.dim > 0.5);
-        sa.zIndex = lit ? 99 : it.z;
+        sa.zIndex = lit ? 99 : 40 + p.i;
         return;
       }
-      it.el.style.setProperty("--rz", "0deg");
       var off = offsets[it.era];
       var x = c.x, y = c.y + off, w = c.w, fade = 1;
       var mine = !!best && it.node === best.s.node;
@@ -624,9 +634,12 @@
           var th = tw / it.ratio;
           tx = side - EDGE - tw;
           ty = Math.max(EDGE, Math.min(best.r.top + 72, best.r.bottom - th - EDGE));
+        } else if (best.s !== sheets[0]) {
+          /* остальные просто остаются на своих местах в своём экране облака и уезжают с прокруткой */
+          tx = c.x; ty = y; tw = c.w;
         } else {
-          /* остальные разлетаются: в ту сторону, где ближе край, и за него — и чуть растут, как будто
-             пролетаем мимо них */
+          /* только при появлении самой первой истории остальные разлетаются: в ту сторону, где ближе
+             край, и за него — и чуть уменьшаются, как будто удаляются */
           var left = c.x + c.w / 2 < W / 2;
           tw = c.w * FLY_SCALE;
           tx = left ? -c.w - 60 - (W / 2 - c.x) * 0.3 : W + 60 + (c.x + c.w - W / 2) * 0.3;
@@ -757,11 +770,25 @@
 
   var hovered = null;
 
+  /* плитка под точкой — по тому, где она на экране сейчас; из нескольких — верхняя */
+  function hit(x, y) {
+    var top = null, tz = -Infinity;
+    items.forEach(function (it) {
+      if (!it.node || it.el.style.opacity === "0") return;
+      var r = it.el.querySelector(".tile__screen").getBoundingClientRect();
+      if (x < r.left - 4 || x > r.right + 4 || y < r.top - 4 || y > r.bottom + 4) return;
+      var z = +it.el.style.zIndex || 0;
+      if (z > tz) { tz = z; top = it; }
+    });
+    return top;
+  }
+
   function nearest(x, y) {
     var best = null, bd = Infinity;
     items.forEach(function (it) {
-      var c = arcOn ? it.arc : it.home;
-      if (!c || (!arcOn && it.era !== shownEra)) return;
+      var c = arcOn ? it.arc : it.home && it.era === shownEra
+        ? { x: it.home.x, y: it.home.y + offsets[it.era], w: it.home.w, h: it.home.h } : null;
+      if (!c) return;
       var dx = Math.max(c.x - x, 0, x - (c.x + c.w)), dy = Math.max(c.y - y, 0, y - (c.y + c.h));
       var d = dx * dx + dy * dy;
       if (d < bd) { bd = d; best = it; }
@@ -780,7 +807,7 @@
     if (it) {
       it.el.classList.add("is-hover");
       if (!still.matches) {
-        var c = it.arc || it.home;
+        var c = it.arc || { x: it.home.x, y: it.home.y + offsets[it.era], w: it.home.w, h: it.home.h };
         var lim = function (v) { return Math.max(-DRIFT_MAX, Math.min(DRIFT_MAX, v * DRIFT)); };
         it.el.style.setProperty("--hx", lim(x - (c.x + c.w / 2)).toFixed(1) + "px");
         it.el.style.setProperty("--hy", lim(y - (c.y + c.h / 2)).toFixed(1) + "px");
@@ -814,7 +841,7 @@
   }
 
   /* облако на экране: истории не открыты и облако стоит на своём месте */
-  function cloudShown() { return reading.t <= 0.02 && (arcOn || Math.abs(offsets[shownEra] || 0) < 2); }
+  function cloudShown() { return reading.t <= 0.02 && (arcOn || Math.abs(offsets[shownEra] || 0) < 0.25 * window.innerHeight); }
 
   window.addEventListener("pointermove", function (event) {
     if (!still.matches) {
@@ -823,6 +850,9 @@
     }
     /* над окном истории или кнопкой — не облако */
     var over = event.target.closest && event.target.closest(".reader__sheet, .reader__video, .reader__caption, .header, .narrative-crumbs");
+    /* любая плитка на экране нажимается */
+    var under = tileAt(event);
+    document.documentElement.style.cursor = under ? "pointer" : "";
     if (!cloudShown() || over) { hover(null); return; }
     hover(nearest(event.clientX, event.clientY), event.clientX, event.clientY);
   }, { passive: true });
@@ -830,7 +860,22 @@
 
   /* Нажатия разбирает v4 сам (в фазе перехвата, до core): по плиткам и по облаку — открыть
      наведённую историю; по окну истории — ничего. */
+  /* плитка под курсором; окно истории, которое въезжает поверх плиток, их закрывает */
+  function tileAt(event) {
+    var t = event.target;
+    if (!t.closest || t.closest(".reader__video, .reader__caption, .net-theatre, .header, .narrative-crumbs, .story-next")) return null;
+    if (t.closest(".reader__sheet") && !document.body.classList.contains("is-tiles-front")) return null;
+    return hit(event.clientX, event.clientY);
+  }
+
   document.addEventListener("click", function (event) {
+    var tile = tileAt(event);
+    if (tile) {
+      event.stopPropagation();
+      event.preventDefault();
+      open(tile.node);
+      return;
+    }
     if (event.target.closest(".reader__sheet, .reader__video, .reader__caption, .net-theatre, .header, .narrative-crumbs")) return;
     event.stopPropagation();
     event.preventDefault();
