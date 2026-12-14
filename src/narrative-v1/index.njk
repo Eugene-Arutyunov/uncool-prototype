@@ -7,7 +7,7 @@ title: Нарратив v1 — прототип
     Истории идут в каноническом порядке — по годам; летающие объекты догоняют прокрутку с задержкой ~0,9 с,
     разлетаясь, чуть растут (5–10%) — как будто пролетаем мимо. Прокрутку страницы не перехватываем:
     в потоке только истории и пустые промежутки между ними, остальное — абсолютно позиционировано.
-    Не в навигации и закрыт от индексации. Данные: narrative-v1.11tydata.js (те же, что у v4).
+    Не в навигации и закрыт от индексации. Данные: narrative-v1.11tydata.js (как у v4, без плитки-вступления).
     Общее с плитками — в /assets/tiles/, своё — /assets/narrative-v1/. -#}
 <!doctype html>
 <html lang="ru">
@@ -23,6 +23,45 @@ title: Нарратив v1 — прототип
   <link rel="stylesheet" href="/assets/tiles/fonts.css">
 </head>
 <body class="net tiles tiles_v4 narrative_v1">
+  {#- Интерфейс yandex.ru/company, как на главной сайта (partials/header.njk, breadcrumb.njk), в тёмной теме:
+      белый логотип и белый текст, плашки кнопок — полупрозрачные светлые. Стили тёмной темы — в narrative.css. -#}
+  <header class="header header_theme_dark">
+    <div class="header__content">
+      <div class="header__logo">
+        <div class="logo logo_theme_white logo_tld_ru logo_location_header">
+          <a class="logo__link" href="https://yandex.ru/company"><div class="logo__image-full"></div><span class="visually-hidden">Яндекс</span></a>
+        </div>
+      </div>
+      <div class="header__menu">
+        <div class="header__services">
+          <nav class="menu-services menu-services_theme_white menu-services_location_header">
+            <ul class="menu-services__list">
+              <li class="menu-services__item"><a class="menu-services__link" href="https://yandex.ru/company/news">Новости</a></li>
+              <li class="menu-services__item"><a class="menu-services__link" href="https://yandex.ru/jobs">Вакансии</a></li>
+              <li class="menu-services__item"><a class="menu-services__link" href="https://ir.yandex.ru/">Инвесторам</a></li>
+              <li class="menu-services__item"><a class="menu-services__link" href="https://yandex.ru/adv">Рекламодателям</a></li>
+              <li class="menu-services__item"><a class="menu-services__link" href="https://yandex.ru/company/about">О компании</a></li>
+              <li class="menu-services__item"><a class="menu-services__link" href="https://yandex.ru/company/contacts">Контакты</a></li>
+            </ul>
+          </nav>
+        </div>
+        <div class="header__controls">
+          <div class="header__search">
+            <button class="header__button-search" type="button"><span class="visually-hidden">поиск</span></button>
+          </div>
+          <div class="header__nav">
+            <button class="header__button-nav" type="button"><span class="visually-hidden">меню</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+  <div class="narrative-crumbs">
+    <div class="breadcrumb breadcrumb_theme_white">
+      <a href="https://yandex.ru/company/about" class="breadcrumb__link"><span class="breadcrumb__icon"><span class="icon-inline icon-inline_size_s" aria-hidden="true"><svg width="16" height="16" fill="none" xmlns="http://www.w3.org/2000/svg"><path fill="currentColor" clip-rule="evenodd" fill-rule="evenodd" d="M10.5 2.5a.707.707 0 0 1 0 1L6 8l4.5 4.5a.707.707 0 0 1-1 1L4.707 8.707a1 1 0 0 1 0-1.414L9.5 2.5a.707.707 0 0 1 1 0"/></svg></span></span>О компании</a>
+    </div>
+  </div>
+
   <main class="tiles-grid" id="tiles-grid" aria-label="Истории"></main>
 
   {#- Полные тексты историй для выезжающей панели. Пока есть только «Библия». -#}

@@ -244,6 +244,81 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
   border-right: 1px solid rgba(255, 60, 60, .35);
 }
 
+/* ---------- Первый экран: текст о проекте ----------
+   Заголовок — на 10 колонок сетки по центру, кегль подбирает narrative.js (fitTitle), одна строка.
+   Свечение — как у заголовка вступления v2 (intro.css), радиусы в em от кегля 48 px. Абзац — как был
+   (16/23, 85%), по центру, центральная выключка. */
+.reader__hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  color: #fff;
+  text-align: center;
+}
+
+.reader__hero-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.reader__hero-title {
+  margin: 0;
+  font: 500 44px/1 "YS Display", "YS Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  letter-spacing: 0;
+  white-space: nowrap;
+  text-shadow:
+    0 0 .06em rgba(255, 255, 255, .78),
+    0 0 .25em rgba(255, 255, 255, .65),
+    0 0 .8em rgba(255, 255, 255, .585);
+}
+
+.reader__hero-text {
+  max-width: 520px;
+  margin: 44px 0 0;
+  font: 16px/23px "YS Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  letter-spacing: .01em;
+  opacity: .85;
+}
+
+.reader__hero .reader__next {
+  position: absolute;
+  left: 50%;
+  bottom: 32px;
+  margin-left: -12px;
+}
+
+/* ---------- Интерфейс yandex.ru/company в тёмной теме ----------
+   Разметка — как в partials/header.njk и breadcrumb.njk; меняются только цвета: белый логотип и текст,
+   плашки кнопок — светлые полупрозрачные с размытием, значки поиска и меню — белые. */
+.narrative_v1 .header { z-index: 20; }
+
+.header_theme_dark .menu-services__link {
+  background-color: rgba(255, 255, 255, .1);
+  color: #fff;
+}
+
+.header_theme_dark .header__button-search,
+.header_theme_dark .header__button-nav { background-color: rgba(255, 255, 255, .1); }
+
+.header_theme_dark .header__button-search {
+  background-image: url("data:image/svg+xml,%3Csvg width='16' height='16' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath fill-rule='evenodd' clip-rule='evenodd' d='M6.129 12.258a6.129 6.129 0 114.972-2.544l3.812 3.812a.98.98 0 01-1.387 1.387L9.714 11.1a6.1 6.1 0 01-3.585 1.157zm0-1.961a4.168 4.168 0 100-8.336 4.168 4.168 0 000 8.336z' fill='%23fff'/%3E%3C/svg%3E");
+}
+
+.header_theme_dark .header__button-nav {
+  background-image: url("data:image/svg+xml,%3Csvg width='12' height='12' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M4 0H0v4h4V0zM4 8H0v4h4V8zM8 0h4v4H8V0zM12 8H8v4h4V8z' fill='%23fff'/%3E%3C/svg%3E");
+}
+
+/* «‹ О компании» — на том же месте, что на главной сайта; уезжает вместе с первым экраном */
+.narrative-crumbs {
+  position: absolute;
+  z-index: 20;
+  top: 152px;
+  left: calc(max(0px, (100vw - var(--section-max-width, 1368px)) / 2) + var(--layout-padding-horizontal, 36px));
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tiles_v4 .tiles-grid.is-ready .tile,
   .tiles_v4 .tile__screen { transition: none; }

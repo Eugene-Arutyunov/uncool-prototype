@@ -667,22 +667,6 @@
     if (event.key === "Escape" && !document.querySelector(".net-theatre")) closeReader();
   });
 
-  /* ---------- Модульная сетка: 12 колонок поверх страницы ----------
-     Только показывает сетку, на раскладку не влияет. Поля по краям — EDGE (24 px), промежуток между
-     колонками — 24 px. Клавиша G прячет и показывает её; выбор помнится в браузере. */
-  var GRID_KEY = "tilesv4-grid";
-  var columns = h("div", "grid12");
-  columns.setAttribute("aria-hidden", "true");
-  for (var col = 0; col < 12; col++) columns.appendChild(h("span", "grid12__col"));
-  document.body.appendChild(columns);
-  columns.hidden = localStorage.getItem(GRID_KEY) === "off";
-  document.addEventListener("keydown", function (event) {
-    if (event.key !== "g" && event.key !== "G" && event.key !== "п" && event.key !== "П") return;
-    if (event.metaKey || event.ctrlKey || event.altKey || /INPUT|TEXTAREA/.test(event.target.tagName)) return;
-    columns.hidden = !columns.hidden;
-    try { localStorage.setItem(GRID_KEY, columns.hidden ? "off" : "on"); } catch (e) {}
-  });
-
   core.start(layout);
   startRibbon();
   frame();
