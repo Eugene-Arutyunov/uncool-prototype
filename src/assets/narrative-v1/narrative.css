@@ -210,16 +210,6 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
 
 /* Стрелка вниз в экране облака: прилипает к низу экрана, пока облако на экране, —
    можно листать дальше, снизу въедет следующая история */
-.reader__next {
-  position: sticky;
-  top: calc(100vh - 56px);
-  display: block;
-  width: 24px;
-  height: 24px;
-  margin: 0 auto;
-  color: rgba(255, 255, 255, .45);
-}
-
 
 @media (max-width: 760px) {
   .reader__sheet { border-radius: 0; }
@@ -244,18 +234,33 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
   border-right: 1px solid rgba(255, 60, 60, .35);
 }
 
-/* ---------- Первый экран: текст о проекте ----------
-   Заголовок — на 10 колонок сетки по центру, кегль подбирает narrative.js (fitTitle), одна строка.
-   Свечение — как у заголовка вступления v2 (intro.css), радиусы в em от кегля 48 px. Абзац — как был
-   (16/23, 85%), по центру, центральная выключка. */
-.reader__hero {
-  position: relative;
+/* ---------- Начало страницы: три экрана слоями ----------
+   1) текст о проекте, 2) звёздное небо, 3) облако плиток. Первые два — неподвижные слои под сеткой плиток
+   (z-index ниже нуля), в ленте вместо них пустые места .reader__screen; слои двигает и уменьшает narrative.js:
+   следующий экран наезжает на предыдущий, предыдущий чуть уменьшается и темнеет. */
+.reader__screen { height: 100vh; }
+
+.intro-layer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 100vh;
+  pointer-events: none;
+  will-change: transform;
+}
+
+/* Первый экран: заголовок — на 10 колонок сетки по центру, кегль подбирает narrative.js (fitTitle),
+   одна строка. Свечение — как у заголовка вступления v2 (intro.css), радиусы в em от кегля.
+   Абзац — как был (16/23, 85%), по центру, центральная выключка. */
+.intro-layer_hero {
+  z-index: -2;
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 100vh;
   color: #fff;
   text-align: center;
+  transform-origin: 50% 45%;
 }
 
 .reader__hero-box {
@@ -283,11 +288,30 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
   opacity: .85;
 }
 
-.reader__hero .reader__next {
+/* Второй экран: звёздное небо. Панель чёрная (на светлее фона чёрные поля плиток стали бы видны),
+   со скруглённым верхом, тонким светлым краем и тенью вверх — видно, что она лежит поверх текста.
+   Квадратики слегка мерцают. --dim — темнее, когда поверх наехало облако. */
+.intro-layer_stars {
+  z-index: -1;
+  background: #000;
+  border-radius: var(--layout-border-radius, 48px) var(--layout-border-radius, 48px) 0 0;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, .22),
+    0 -1px 14px rgba(255, 255, 255, .07),
+    0 -40px 90px rgba(0, 0, 0, .9);
+  transform-origin: 50% 0;
+}
+
+.star {
   position: absolute;
-  left: 50%;
-  bottom: 32px;
-  margin-left: -12px;
+  box-shadow: 0 0 6px currentColor;
+  opacity: var(--dim, 1);
+  animation: star-blink var(--blink, 3s) ease-in-out var(--delay, 0s) infinite alternate;
+}
+
+@keyframes star-blink {
+  from { filter: brightness(1); }
+  to { filter: brightness(.45); }
 }
 
 /* ---------- Интерфейс yandex.ru/company в тёмной теме ----------
@@ -320,6 +344,7 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .star { animation: none; }
   .tiles_v4 .tiles-grid.is-ready .tile,
   .tiles_v4 .tile__screen { transition: none; }
 }
