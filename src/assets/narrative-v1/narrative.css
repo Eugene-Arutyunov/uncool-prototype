@@ -9,7 +9,7 @@
   display: block;
   position: fixed;
   inset: 0;
-  z-index: 0;
+  z-index: 2;
   height: auto;
   padding: 0;
   overflow: clip;
@@ -19,7 +19,7 @@
 
 /* Плитки поверх окон историй, кроме момента, когда окно въезжает снизу (класс ставит narrative.js).
    Нажатия плитки не ловят: их разбирает скрипт по координатам, а текст под ними остаётся доступен. */
-.tiles_v4.is-tiles-front .tiles-grid { z-index: 2; }
+.tiles_v4.is-tiles-front .tiles-grid { z-index: 4; }
 .narrative_v1 .tiles-grid { pointer-events: none; }
 
 .tiles_v4 .story-panel { display: none; }
@@ -91,7 +91,7 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
 
 .reader {
   position: relative;
-  z-index: 1;
+  z-index: 3;
   pointer-events: none;
 }
 
@@ -143,7 +143,7 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
 /* ролик поверх выросшей плитки; положение и размер ставит tiles.js */
 .reader__video {
   position: fixed;
-  z-index: 3;
+  z-index: 5;
   border-radius: 6px;
   overflow: hidden;
   background: #000;
@@ -166,7 +166,7 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
 /* описание под роликом: стили текста — как в историях (story.css), только белым по чёрному */
 .reader__caption {
   position: fixed;
-  z-index: 3;
+  z-index: 5;
   box-sizing: border-box;
   margin: 0;
   color: rgba(255, 255, 255, .85);
@@ -239,35 +239,29 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
   border-right: 1px solid rgba(255, 60, 60, .35);
 }
 
-/* ---------- Начало страницы: три экрана слоями ----------
-   1) текст о проекте, 2) звёздное небо, 3) облако плиток. Первые два — неподвижные слои под сеткой плиток
-   (z-index ниже нуля), в ленте вместо них пустые места .reader__screen; слои двигает и уменьшает narrative.js:
-   следующий экран наезжает на предыдущий, предыдущий чуть уменьшается и темнеет. */
-.reader__screen { height: 100vh; }
-
-.intro-layer {
-  position: fixed;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 100vh;
+/* ---------- Начало страницы ----------
+   .intro — обычный блок в потоке перед лентой: два экрана, текст и звёзды просто прокручиваются.
+   Лежит под артефактами и облаком (слои по порядку: .intro 0, .artifacts 1, плитки 2, лента 3,
+   плитки поверх дочитанной истории 4, ролик 5, шапка 20; отрицательных нет — иначе нажатия ловит body). */
+.intro {
+  position: relative;
+  z-index: 0;
+  height: 200vh;
   pointer-events: none;
-  will-change: transform;
+}
+
+.intro__hero {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  color: #fff;
+  text-align: center;
 }
 
 /* Первый экран: заголовок — на 10 колонок сетки по центру, кегль подбирает narrative.js (fitTitle),
    одна строка. Свечение — как у заголовка вступления v2 (intro.css), радиусы в em от кегля.
    Абзац — как был (16/23, 85%), по центру, центральная выключка. */
-.intro-layer_hero {
-  z-index: -2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #fff;
-  text-align: center;
-  transform-origin: 50% 45%;
-}
-
 .reader__hero-box {
   display: flex;
   flex-direction: column;
@@ -293,24 +287,10 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
   opacity: .85;
 }
 
-/* Второй экран: звёздное небо. Панель чёрная (на светлее фона чёрные поля плиток стали бы видны),
-   со скруглённым верхом, тонким светлым краем и тенью вверх — видно, что она лежит поверх текста.
-   Квадратики слегка мерцают. --dim — темнее, когда поверх наехало облако. */
-.intro-layer_stars {
-  z-index: -1;
-  background: #000;
-  border-radius: var(--layout-border-radius, 48px) var(--layout-border-radius, 48px) 0 0;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, .22),
-    0 -1px 14px rgba(255, 255, 255, .07),
-    0 -40px 90px rgba(0, 0, 0, .9);
-  transform-origin: 50% 0;
-}
-
+/* Звёзды: мелкие квадратики со свечением своего цвета, слегка мерцают */
 .star {
   position: absolute;
   box-shadow: 0 0 6px currentColor;
-  opacity: var(--dim, 1);
   animation: star-blink var(--blink, 3s) ease-in-out var(--delay, 0s) infinite alternate;
 }
 
@@ -348,7 +328,64 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
   left: calc(max(0px, (100vw - var(--section-max-width, 1368px)) / 2) + var(--layout-padding-horizontal, 36px));
 }
 
+/* ---------- Артефакты второго экрана ----------
+   Вне потока: неподвижный слой между звёздами и облаком. Положение и масштаб ставит narrative.js;
+   догоняют прокрутку с задержкой ~0,9 с, как плитки. Без белой подложки: картинки со свечением,
+   эволюция логотипа — прозрачный холст. При наведении чуть приближаются. */
+.artifacts {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  overflow: clip;
+  pointer-events: none;
+}
+
+.artifact {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  text-align: left;
+  pointer-events: auto;
+  transform-origin: 50% 50%;
+  transition: transform .9s cubic-bezier(.16, 1, .3, 1);
+  will-change: transform;
+}
+
+.artifact .tile__screen { display: block; transition: transform .4s cubic-bezier(.16, 1, .3, 1); }
+.artifact:hover .tile__screen { transform: scale(1.03); }
+
+.artifact__canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  filter: drop-shadow(0 0 6px rgba(255, 255, 255, .35)) drop-shadow(0 0 18px rgba(255, 80, 60, .25));
+}
+
+.artifact__label {
+  display: block;
+  margin-top: 8px;
+  color: rgba(255, 255, 255, .6);
+  font: 12px/16px "YS Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+}
+
+.artifact_video { cursor: pointer; }
+
+.artifact__video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: inherit;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .artifact { transition: none; }
   .star { animation: none; }
   .tiles_v4 .tiles-grid.is-ready .tile,
   .tiles_v4 .tile__screen { transition: none; }
