@@ -778,7 +778,8 @@
   columns.setAttribute("aria-hidden", "true");
   for (var col = 0; col < 12; col++) columns.appendChild(h("span", "grid12__col"));
   document.body.appendChild(columns);
-  columns.hidden = localStorage.getItem(GRID_KEY) === "off";
+  /* по умолчанию выключена; G включает */
+  columns.hidden = localStorage.getItem(GRID_KEY) !== "on";
   document.addEventListener("keydown", function (event) {
     if (event.key !== "g" && event.key !== "G" && event.key !== "п" && event.key !== "П") return;
     if (event.metaKey || event.ctrlKey || event.altKey || /INPUT|TEXTAREA/.test(event.target.tagName)) return;
