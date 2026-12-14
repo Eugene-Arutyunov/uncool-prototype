@@ -18,6 +18,8 @@
     logo-morph.js, вместо картинки «Яndex»), «Первая реклама» (время от времени помехи, как на старом
     телевизоре) и «Народные сайты» (narod.ru в старом компьютере). Окна с текстом у них нет: реклама
     в ленте вырастает в ролик YouTube, логотип и Народ — на весь экран (FULL);
+  — в конце первой истории — две картинки со ссылками-вопросами на «Имя «Яндекс»» и «Библию» (STORY_LINKS);
+  — после первой истории плитки не возвращаются в облако, а проезжают рядом по дуге (arcState);
   — стрелок вниз нет;
   — сверху интерфейс yandex.ru/company в тёмной теме (шапка, «‹ О компании»), разметка — в index.njk.
 */
@@ -270,6 +272,8 @@
   var sheets = [];   /* окна историй в ленте: {node, el, video, full} */
   /* экраны облаков в ленте: eraGaps[e] — где поднимается облако десятилетия e */
   var eraGaps = [], lastEra = 0;
+  /* экран после первой истории, где плитки проезжают дугой */
+  var arcGap = null;
   var queue = [];    /* истории, которые ещё не показывались, по годам */
 
   /* канонический порядок: по году, при равном — по названию */
@@ -340,6 +344,33 @@
     heroTitle.style.fontSize = (100 * k * 0.995).toFixed(1) + "px";
   }
 
+  /* В конце первой истории — две картинки в две колонки, под каждой вопрос-ссылка на свою историю */
+  var STORY_LINKS = {
+    "Морфология и поиск": [
+      { label: "Имя «Яндекс»", img: "/assets/narrative-v1/end/indexer.jpg", text: "А откуда взялся Яндекс?" },
+      { label: "Библия", img: "/assets/narrative-v1/end/bibliya.jpg", text: "И причём тут Библия?" },
+    ],
+  };
+  function storyLinks(node) {
+    var links = STORY_LINKS[node.label];
+    if (!links) return null;
+    var box = h("nav", "story-next");
+    links.forEach(function (l) {
+      var target = stories.filter(function (n) { return n.label === l.label; })[0];
+      if (!target) return;
+      var a = box.appendChild(h("a", "story-next__item"));
+      a.href = "#" + encodeURIComponent(target.id);
+      var img = a.appendChild(h("img", "story-next__image"));
+      img.src = l.img; img.alt = "";
+      a.appendChild(h("span", "story-next__text", l.text));
+      a.addEventListener("click", function (event) {
+        event.preventDefault();
+        open(target, node);
+      });
+    });
+    return box;
+  }
+
   /* экран облака: пустой, сквозь него видно плитки */
   function gap(first) {
     return h("div", first ? "reader__gap reader__gap_first" : "reader__gap");
@@ -360,9 +391,15 @@
     var video = node.story.video, full = !video && !!node.full;
     var el = h(video || full ? "div" : "article", video || full ? "reader__sheet reader__sheet_video" : "reader__sheet");
     el.dataset.story = node.label + ", " + node.year;
-    if (!video && !full) el.appendChild(core.render(node));
+    if (!video && !full) {
+      el.appendChild(core.render(node));
+      var links = storyLinks(node);
+      if (links) el.appendChild(links);
+    }
     reader.appendChild(el);
-    reader.appendChild(gap(false));
+    var after = reader.appendChild(gap(false));
+    /* после первой истории плитки не возвращаются в облако, а проезжают дугой (ARC_*) */
+    if (!sheets.length) { after.classList.add("reader__gap_arc"); arcGap = after; }
     sheets.push({ node: node, el: el, video: video || null, full: full });
     queue = queue.filter(function (n) { return n !== node; });
   }
@@ -372,6 +409,7 @@
   function startRibbon() {
     reader.textContent = "";
     sheets = [];
+    arcGap = null;
     firstGap = reader.appendChild(gap(true));
     eraGaps = [firstGap];
     lastEra = 0;
@@ -383,9 +421,12 @@
 
   /* Нажатие на историю: всё, что в ленте ниже открытого экрана облака, убирается, следующей встаёт
      выбранная, за ней — очередь по годам. Страница едет к выбранной. */
-  function open(node) {
+  function open(node, from) {
     var keep = 0;
-    sheets.forEach(function (s, i) { if (s.el.getBoundingClientRect().bottom < window.innerHeight / 2) keep = i + 1; });
+    sheets.forEach(function (s, i) {
+      /* ссылка из истории: сама история остаётся в ленте */
+      if (s.el.getBoundingClientRect().bottom < window.innerHeight / 2 || s.node === from) keep = Math.max(keep, i + 1);
+    });
     sheets.splice(keep).forEach(function (s) {
       var next = s.el.nextSibling;
       s.el.remove();
@@ -431,8 +472,54 @@
   function lerp(a, b, t) { return a + (b - a) * t; }
 
   var reading = { t: 0, sheet: null };
+  var arcOn = false;
   /* сдвиг облака каждого десятилетия по вертикали и какое облако сейчас на экране */
   var offsets = [], shownEra = 0;
+
+  /* ---------- Дуга после первой истории ----------
+     Как Index на kunuminst.org: плитки облака до 2009 года одной высоты стоят в ряд по пологой дуге
+     (в середине выше, к краям ниже, каждая наклонена по дуге). Ряд выезжает снизу и по мере прокрутки
+     едет справа налево и вверх. Когда снизу показывается окно следующей истории, её плитка стоит
+     посередине и горит, остальные гаснут; дальше ряд быстрее уходит вверх за край.
+     Ряд замкнут в кольцо, как там же: уехавшая за левый край плитка возвращается справа (далеко за
+     краем экрана и без перелёта).
+     d — сколько прокручено от появления экрана дуги внизу, G — от его верха до окна следующей истории. */
+  /* высота плиток в ряду (доля экрана, пределы px), промежуток, прогиб дуги (доля экрана) */
+  var ARC_H = 0.2, ARC_MIN = 110, ARC_MAX = 190, ARC_GAP = 20, ARC_SAG = 0.08;
+  /* где стоит середина ряда, когда появляется окно следующей истории (доля экрана сверху) */
+  var ARC_AT = 0.45;
+  /* сдвиг влево на px прокрутки; скорость ухода вверх после появления окна */
+  var ARC_SLIDE = 0.6, ARC_EXIT = 1.2;
+  /* насколько гаснут остальные плитки */
+  var ARC_DIM = 0.85;
+
+  function arcState(W, H) {
+    if (!arcGap || !arcGap.isConnected || !arcGap.nextSibling) return null;
+    var top = arcGap.getBoundingClientRect().top;
+    var next = arcGap.nextSibling;
+    var G = next.getBoundingClientRect().top - top, d = H - top;
+    if (d <= 0) return null;
+    var ch = Math.max(ARC_MIN, Math.min(ARC_MAX, H * ARC_H)), sag = H * ARC_SAG;
+    var rowY = d < G ? H + ch - (H * (1 - ARC_AT) + ch) * d / G : H * ARC_AT - ARC_EXIT * (d - G);
+    if (rowY < -ch - sag - 60) return null;
+    var row = chrono(items.filter(function (it) { return it.era === 0 && it.node; }).map(function (it) { return it.node; }))
+      .map(function (n) { return items.filter(function (it) { return it.node === n; })[0]; });
+    var litSheet = sheets.filter(function (s) { return s.el === next; })[0];
+    var lit = litSheet ? litSheet.node : null;
+    var left = 0, pos = {}, litMid = null;
+    row.forEach(function (it) {
+      var w = ch * it.ratio;
+      pos[it.node.id] = { left: left, w: w };
+      if (it.node === lit) litMid = left + w / 2;
+      left += w + ARC_GAP;
+    });
+    if (litMid === null) litMid = left / 2;
+    return {
+      rowY: rowY, ch: ch, sag: sag, pos: pos, lit: lit, length: left,
+      shift: litMid - W / 2 + ARC_SLIDE * (d - G),
+      dim: clamp01((d - (G - 0.25 * H)) / (0.25 * H)),
+    };
+  }
 
   /* артефакт на весь экран: наибольший размер, который помещается под шапкой */
   function fullRect(W, H, ratio) {
@@ -480,9 +567,40 @@
       offsets[e] = Math.max(-1.3 * H, Math.min(1.3 * H, o));
       if (tops[e] <= H / 2) shownEra = e;
     }
+    var arc = arcState(W, H);
+    arcOn = !!arc;
     items.forEach(function (it) {
       var c = it.home;
       if (!c) return;
+      var p = arc && it.node && arc.pos[it.node.id];
+      it.arc = null;
+      if (p) {
+        /* плитка в ряду по дуге */
+        var raw = p.left + p.w / 2 - arc.shift - W / 2 + arc.length / 2;
+        var lap = Math.floor(raw / arc.length);
+        var xc = W / 2 + raw - lap * arc.length - arc.length / 2, nx = (xc - W / 2) / (W / 2);
+        /* перескочила на другой край кольца — без перелёта через экран */
+        if (it.lap !== undefined && it.lap !== lap) {
+          it.el.style.transition = "none";
+          setTimeout(function () { it.el.style.transition = ""; }, 60);
+        }
+        it.lap = lap;
+        var yc = arc.rowY + arc.sag * nx * nx;
+        var rz = Math.atan(2 * arc.sag * nx / (W / 2)) * 180 / Math.PI;
+        var lit = it.node === arc.lit;
+        it.arc = { x: xc - p.w / 2, y: yc - arc.ch / 2, w: p.w, h: arc.ch };
+        var sa = it.el.style;
+        sa.width = p.w.toFixed(1) + "px";
+        sa.setProperty("--x", it.arc.x.toFixed(1) + "px");
+        sa.setProperty("--y", it.arc.y.toFixed(1) + "px");
+        sa.setProperty("--rz", rz.toFixed(2) + "deg");
+        sa.setProperty("--persp", (p.w * 5).toFixed(0) + "px");
+        sa.opacity = lit ? "" : (1 - ARC_DIM * arc.dim).toFixed(3);
+        it.el.classList.toggle("is-current", lit && arc.dim > 0.5);
+        sa.zIndex = lit ? 99 : it.z;
+        return;
+      }
+      it.el.style.setProperty("--rz", "0deg");
       var off = offsets[it.era];
       var x = c.x, y = c.y + off, w = c.w, fade = 1;
       var mine = !!best && it.node === best.s.node;
@@ -642,8 +760,8 @@
   function nearest(x, y) {
     var best = null, bd = Infinity;
     items.forEach(function (it) {
-      var c = it.home;
-      if (!c || it.era !== shownEra) return;
+      var c = arcOn ? it.arc : it.home;
+      if (!c || (!arcOn && it.era !== shownEra)) return;
       var dx = Math.max(c.x - x, 0, x - (c.x + c.w)), dy = Math.max(c.y - y, 0, y - (c.y + c.h));
       var d = dx * dx + dy * dy;
       if (d < bd) { bd = d; best = it; }
@@ -662,14 +780,14 @@
     if (it) {
       it.el.classList.add("is-hover");
       if (!still.matches) {
-        var c = it.home;
+        var c = it.arc || it.home;
         var lim = function (v) { return Math.max(-DRIFT_MAX, Math.min(DRIFT_MAX, v * DRIFT)); };
         it.el.style.setProperty("--hx", lim(x - (c.x + c.w / 2)).toFixed(1) + "px");
         it.el.style.setProperty("--hy", lim(y - (c.y + c.h / 2)).toFixed(1) + "px");
       }
     }
     if (changed) {
-      turn(it);
+      turn(arcOn ? null : it);
       grid.style.cursor = it && it.node ? "pointer" : "";
     }
   }
@@ -696,7 +814,7 @@
   }
 
   /* облако на экране: истории не открыты и облако стоит на своём месте */
-  function cloudShown() { return reading.t <= 0.02 && Math.abs(offsets[shownEra] || 0) < 2; }
+  function cloudShown() { return reading.t <= 0.02 && (arcOn || Math.abs(offsets[shownEra] || 0) < 2); }
 
   window.addEventListener("pointermove", function (event) {
     if (!still.matches) {
