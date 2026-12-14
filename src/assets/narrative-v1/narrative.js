@@ -488,13 +488,14 @@
 
   /* ---------- Дуга после первой истории ----------
      После первой истории справа снизу выезжает стопка из пяти плиток (ARC_LABELS) и по мере прокрутки
-     раскладывается справа налево по пологой дуге (в середине выше, к краям ниже); плитки не наклоняются
+     раскладывается справа налево по пологой дуге (верхняя плитка стопки уходит дальше всех, влево) (в середине выше, к краям ниже); плитки не наклоняются
      и в сторону не едут — ряд просто поднимается с прокруткой. Когда снизу показывается окно следующей
      истории, её плитка горит, остальные гаснут; дальше ряд быстрее уходит вверх за край.
      d — сколько прокручено от появления экрана дуги внизу, G — от его верха до окна следующей истории. */
-  var ARC_LABELS = ["Имя «Яндекс»", "Библия", "Народные сайты", "Директ: запуск", "ШАД"];
+  var ARC_LABELS = ["Библия", "Имя «Яндекс»", "Народные сайты", "Директ: запуск", "ШАД"];
   /* высота плиток в ряду (доля экрана, пределы px), промежуток, прогиб дуги (доля экрана) */
-  var ARC_H = 0.2, ARC_MIN = 110, ARC_MAX = 190, ARC_GAP = 24, ARC_SAG = 0.08;
+  /* промежуток отрицательный: плитки лежат немного внахлёст, левая поверх правой */
+  var ARC_H = 0.3, ARC_MIN = 150, ARC_MAX = 300, ARC_GAP = -0.12, ARC_SAG = 0.08;
   /* где стоит середина ряда, когда появляется окно следующей истории (доля экрана сверху) */
   var ARC_AT = 0.45;
   /* скорость ухода вверх после появления окна; к какой доле G стопка разложена; задержка между плитками */
@@ -512,9 +513,9 @@
       return items.filter(function (it) { return it.node && it.node.label === label; })[0];
     }).filter(Boolean);
     var ch = Math.max(ARC_MIN, Math.min(ARC_MAX, H * ARC_H)), sag = H * ARC_SAG;
-    var sum = row.reduce(function (a, it) { return a + ch * it.ratio; }, 0), gaps = ARC_GAP * (row.length - 1);
-    if (sum + gaps > W - 2 * EDGE) ch *= (W - 2 * EDGE - gaps) / sum;
-    var total = row.reduce(function (a, it) { return a + ch * it.ratio; }, 0) + gaps;
+    var sum = row.reduce(function (a, it) { return a + it.ratio; }, 0) + ARC_GAP * (row.length - 1);
+    ch = Math.min(ch, (W - 2 * EDGE) / sum);
+    var gap = ARC_GAP * ch, total = sum * ch;
     var rowY = d < G ? H + ch - (H * (1 - ARC_AT) + ch) * d / G : H * ARC_AT - ARC_EXIT * (d - G);
     if (rowY < -ch - sag - 60) return null;
     var litSheet = sheets.filter(function (s) { return s.el === next; })[0];
@@ -522,11 +523,11 @@
     var left = (W - total) / 2, pos = {};
     row.forEach(function (it, i) {
       var w = ch * it.ratio;
-      /* в стопке справа плитки чуть сдвинуты друг относительно друга; первой ложится крайняя правая */
-      var stack = W - EDGE - w - (n - 1 - i) * 8;
-      var k = ease(clamp01((deal - (n - 1 - i) * ARC_STAGGER) / (1 - (n - 1) * ARC_STAGGER)));
+      /* в стопке справа плитки чуть сдвинуты друг относительно друга; первой уходит верхняя — крайняя левая */
+      var stack = W - EDGE - w - i * 8;
+      var k = ease(clamp01((deal - i * ARC_STAGGER) / (1 - (n - 1) * ARC_STAGGER)));
       pos[it.node.id] = { x: lerp(stack, left, k), w: w, i: i };
-      left += w + ARC_GAP;
+      left += w + gap;
     });
     return {
       rowY: rowY, ch: ch, sag: sag, pos: pos, lit: litSheet ? litSheet.node : null,
@@ -535,6 +536,18 @@
   }
 
   /* артефакт на весь экран: наибольший размер, который помещается под шапкой */
+  /* Плитка перескакивает без перелёта (без задержки), если сменилось, где она стоит (облако, миниатюра,
+     дуга), или облако перешло в другой экран ленты — иначе с задержкой она пролетела бы через экран. */
+  function jump(it, mode, y, H) {
+    if (it.mode !== undefined && (it.mode !== mode || Math.abs(y - it.lastY) > 0.8 * H)) {
+      it.el.style.transition = "none";
+      clearTimeout(it.jumpTimer);
+      it.jumpTimer = setTimeout(function () { it.el.style.transition = ""; }, 80);
+    }
+    it.mode = mode;
+    it.lastY = y;
+  }
+
   function sheetOf(el) {
     return el ? sheets.filter(function (s) { return s.el === el; })[0] : null;
   }
@@ -608,7 +621,8 @@
         sa.setProperty("--persp", (p.w * 5).toFixed(0) + "px");
         sa.opacity = lit ? "" : (1 - ARC_DIM * arc.dim).toFixed(3);
         it.el.classList.toggle("is-current", lit && arc.dim > 0.5);
-        sa.zIndex = lit ? 99 : 40 + p.i;
+        sa.zIndex = lit ? 99 : 60 - p.i;
+        jump(it, "arc", it.arc.y, H);
         return;
       }
       var off = offsets[it.era];
@@ -629,6 +643,7 @@
           /* выросшая плитка гаснет, и на её месте проявляется ролик */
           fade = 1 - clamp01((t - 0.8) / 0.17);
         } else if (best && it.node === best.s.node && !narrow.matches) {
+          var thumb = true;
           /* миниатюра выбранной: слева от окна, держится у верха экрана, пока окно на экране */
           tw = Math.min(260, side - 2 * EDGE);
           var th = tw / it.ratio;
@@ -645,7 +660,13 @@
           tx = left ? -c.w - 60 - (W / 2 - c.x) * 0.3 : W + 60 + (c.x + c.w - W / 2) * 0.3;
           ty = y + (y + c.h / 2 - H / 2) * 0.4;
         }
-        x = lerp(c.x, tx, t); y = lerp(y, ty, t); w = lerp(c.w, tw, t);
+        if (thumb) {
+          /* миниатюра не перелетает из облака: плитка гаснет на своём месте и проявляется у окна */
+          if (t >= 0.5) { x = tx; y = ty; w = tw; }
+          fade = Math.abs(2 * t - 1);
+        } else {
+          x = lerp(c.x, tx, t); y = lerp(y, ty, t); w = lerp(c.w, tw, t);
+        }
       }
       /* пока облако поднимается на свой экран, плитки чуть крупнее — подходят из глубины к своему месту */
       if (off > 0) {
@@ -653,6 +674,7 @@
         x -= w * (grow - 1) / 2;
         w *= grow;
       }
+      jump(it, thumb && t >= 0.5 ? "thumb" : "cloud", y, H);
       var st = it.el.style;
       st.width = w.toFixed(1) + "px";
       st.setProperty("--x", x.toFixed(1) + "px");
