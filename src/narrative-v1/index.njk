@@ -1,0 +1,38 @@
+---
+permalink: narrativev1/
+eleventyExcludeFromCollections: true
+title: Нарратив v1 — прототип
+---
+{#- Прототип «Нарратив v1»: развитие /tilesv4/ по разговору с Женей от 14.12.2026.
+    Истории идут в каноническом порядке — по годам; летающие объекты догоняют прокрутку с задержкой ~0,9 с,
+    разлетаясь, чуть растут (5–10%) — как будто пролетаем мимо. Прокрутку страницы не перехватываем:
+    в потоке только истории и пустые промежутки между ними, остальное — абсолютно позиционировано.
+    Не в навигации и закрыт от индексации. Данные: narrative-v1.11tydata.js (те же, что у v4).
+    Общее с плитками — в /assets/tiles/, своё — /assets/narrative-v1/. -#}
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{{ title }}</title>
+  <link rel="stylesheet" href="/bundle.css">
+  <link rel="stylesheet" href="/assets/network/network.css">
+  <link rel="stylesheet" href="/assets/tiles/tiles.css">
+  <link rel="stylesheet" href="/assets/narrative-v1/narrative.css">
+  <link rel="stylesheet" href="/assets/tiles/fonts.css">
+</head>
+<body class="net tiles tiles_v4 narrative_v1">
+  <main class="tiles-grid" id="tiles-grid" aria-label="Истории"></main>
+
+  {#- Полные тексты историй для выезжающей панели. Пока есть только «Библия». -#}
+  <template id="story-style"><link rel="stylesheet" href="/assets/tiles/story/story.css"></template>
+  <template class="story-text" data-story="Библия">
+    {% include "tiles/bibliya.njk" %}
+  </template>
+
+  <script type="application/json" id="net-data">{{ tilesJson | safe }}</script>
+  <script src="/assets/tiles/core.js"></script>
+  <script src="/assets/narrative-v1/narrative.js"></script>
+</body>
+</html>
