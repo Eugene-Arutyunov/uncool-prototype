@@ -17,6 +17,11 @@
   --my: 0;
 }
 
+/* Плитки поверх окон историй, кроме момента, когда окно въезжает снизу (класс ставит narrative.js).
+   Нажатия плитки не ловят: их разбирает скрипт по координатам, а текст под ними остаётся доступен. */
+.tiles_v4.is-tiles-front .tiles-grid { z-index: 2; }
+.narrative_v1 .tiles-grid { pointer-events: none; }
+
 .tiles_v4 .story-panel { display: none; }
 .tiles_v4.has-panel .tiles-grid { margin-left: 0; }
 
