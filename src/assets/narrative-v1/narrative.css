@@ -691,9 +691,19 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
   background-repeat: no-repeat;
 }
 
-.model__sprite {
+.model__sprite,
+.model__glow {
   background-size: 1300% 100%;
   background-position: var(--pos) 0;
+}
+
+/* ореол, как у картинок со свечением (glow_screen.py): размытая копия самой модели под ней */
+.model__glow {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  filter: blur(10px) brightness(1.3);
+  opacity: .75;
 }
 
 /* блик бежит по красному: светлая полоса, видимая только сквозь маску красного в том же кадре */
