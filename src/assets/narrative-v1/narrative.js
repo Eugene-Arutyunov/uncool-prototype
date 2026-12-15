@@ -123,7 +123,8 @@
   /* ---------- Картинки ----------
      Все картинки — со свечением на чёрном поле: поле 15% вокруг «экрана» в размер не входит и выходит
      за края (смешивание screen). place ставит картинку t так, чтобы в рамке box оказалась область area. */
-  function fieldOf(t) { return Math.min(t.w, t.h) * 0.15 / 1.3; }
+  /* у картинок не на чёрном фоне (plain) свечения и поля нет: «экран» — вся картинка (narrative-v1.11tydata.js) */
+  function fieldOf(t) { return t.plain ? 0 : Math.min(t.w, t.h) * 0.15 / 1.3; }
   function screenOf(t) {
     var pad = fieldOf(t);
     return { x: pad, y: pad, w: t.w - 2 * pad, h: t.h - 2 * pad };
@@ -166,8 +167,96 @@
     return { x: sx[0] / n * t.w - m, y: sy2[0] / n * t.h - m, w: w + 2 * m, h: hh + 2 * m };
   }
 
+  /* ---------- Объёмные модели в карте ----------
+     Некоторые картинки карты — 3D-модели: кадры поворота вокруг своей оси, отрендеренные в Blender
+     (assets/narrative-v1/models, 13 кадров в ряд, от −20…−25° до +20…+25°). Пока курсор над ячейкой,
+     модель поворачивается к нему; ушёл — плавно возвращается. У Библии — облака отдельными слоями
+     (два за книгой, одно перед), они сдвигаются за курсором с параллаксом. У Браузера по красному
+     бегут блики (маска красного — отдельные кадры, -shine). */
+  var MODELS = {
+    "Библия": { sprite: "bible", w: 282, h: 385, ratio: 1.3, box: [0.27, 0.04, 0.46, 0.92],
+      clouds: [[0, -0.04, 0.5, 0.5, -0.5], [1, 0.58, 0.1, 0.42, -0.3], [2, 0.36, 0.62, 0.6, 1]] },
+    "Яндекс Браузер": { sprite: "brauzer", w: 386, h: 391, shine: "brauzer-shine" },
+    "Толока — народное обучение ИИ": { sprite: "toloka", w: 426, h: 422 },
+  };
+  var MODEL_FRAMES = 13, MODEL_DIR = "/assets/narrative-v1/models/";
+  var models = [], modelsQueued = false;
+
+  function model(cell, pic, m) {
+    var ratio = m.ratio || m.w / m.h;
+    pic.style.aspectRatio = ratio.toFixed(4);
+    pic.style.width = (ratio >= 1 ? 100 : 100 * ratio).toFixed(2) + "%";
+    var box = pic.appendChild(h("span", "model"));
+    function layer(cls, src, rect) {
+      var el = box.appendChild(h("span", cls));
+      if (src) el.style.backgroundImage = "url(" + MODEL_DIR + src + ".webp)";
+      if (rect) {
+        el.style.left = rect[0] * 100 + "%"; el.style.top = rect[1] * 100 + "%";
+        el.style.width = rect[2] * 100 + "%";
+        if (rect[3]) el.style.height = rect[3] * 100 + "%";
+      }
+      return el;
+    }
+    var clouds = (m.clouds || []).map(function (c) {
+      var el = layer("model__cloud", "cloud" + c[0], [c[1], c[2], c[3]]);
+      el.style.aspectRatio = [500 / 216, 500 / 258, 500 / 187][c[0]].toFixed(3);
+      return { el: el, k: c[4] };
+    });
+    /* облака с отрицательным k — за книгой, с положительным — перед ней */
+    var sprite = layer("model__sprite", m.sprite, m.box);
+    if (m.shine) {
+      var shine = layer("model__shine", null, m.box);
+      var url = "url(" + MODEL_DIR + m.shine + ".webp)";
+      shine.style.webkitMaskImage = shine.style.maskImage = url;
+    }
+    clouds.forEach(function (c) { if (c.k > 0) box.appendChild(c.el); });
+    var o = { box: box, clouds: clouds, frame: (MODEL_FRAMES - 1) / 2, target: (MODEL_FRAMES - 1) / 2, px: 0, py: 0, tx: 0, ty: 0 };
+    models.push(o);
+    cell.addEventListener("pointermove", function (event) {
+      if (still.matches) return;
+      var r = cell.getBoundingClientRect();
+      var nx = Math.max(-1, Math.min(1, (event.clientX - r.left - r.width / 2) / (r.width / 2)));
+      var ny = Math.max(-1, Math.min(1, (event.clientY - r.top - r.height / 2) / (r.height / 2)));
+      o.target = (MODEL_FRAMES - 1) / 2 * (1 + nx);
+      o.tx = nx; o.ty = ny;
+      spinModels();
+    });
+    cell.addEventListener("pointerleave", function () {
+      o.target = (MODEL_FRAMES - 1) / 2; o.tx = 0; o.ty = 0;
+      spinModels();
+    });
+    drawModel(o);
+  }
+
+  function drawModel(o) {
+    var i = Math.round(o.frame);
+    o.box.style.setProperty("--pos", (i / (MODEL_FRAMES - 1) * 100).toFixed(3) + "%");
+    o.clouds.forEach(function (c) {
+      c.el.style.transform = "translate(" + (o.px * c.k * 10).toFixed(2) + "px," + (o.py * c.k * 5).toFixed(2) + "px)";
+    });
+  }
+
+  function spinModels() {
+    if (modelsQueued) return;
+    modelsQueued = true;
+    requestAnimationFrame(function step() {
+      var moving = false;
+      models.forEach(function (o) {
+        o.frame += (o.target - o.frame) * 0.18;
+        o.px += (o.tx - o.px) * 0.12; o.py += (o.ty - o.py) * 0.12;
+        if (Math.abs(o.target - o.frame) > 0.02 || Math.abs(o.tx - o.px) > 0.002 || Math.abs(o.ty - o.py) > 0.002) moving = true;
+        drawModel(o);
+      });
+      if (moving) requestAnimationFrame(step); else modelsQueued = false;
+    });
+  }
+
   /* картинка истории в квадратной ячейке карты: вписана целиком, по центру */
   function picture(cell, node) {
+    if (MODELS[node.label]) {
+      model(cell, cell.appendChild(h("span", "map__pic map__pic_model")), MODELS[node.label]);
+      return;
+    }
     var t = data.tiles["story:" + node.label];
     if (!t) { cell.appendChild(h("span", "map__name", node.label)); return; }
     var pic = cell.appendChild(h("span", "map__pic"));
@@ -638,7 +727,8 @@
       screen.appendChild(logoCanvas);
       title = "Эволюция логотипа";
     } else {
-      var t = { w: o.w, h: o.h }, area = screenOf(t);
+      var t = { w: o.w, h: o.h, plain: o.plain }, area = screenOf(t);
+      if (o.plain) el.classList.add("obj_plain");
       var img = screen.appendChild(h("img", "obj__image"));
       img.alt = "";
       img.loading = "lazy";

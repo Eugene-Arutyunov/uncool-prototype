@@ -445,6 +445,8 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
 }
 
 .is-light .obj_person .obj__screen { border-radius: 50%; }
+/* картинки не на чёрном фоне — без свечения и без скруглений */
+.is-light .obj_plain .obj__screen { border-radius: 0; }
 .is-light .obj__caption { color: #3a3a38; }
 
 @media (max-width: 760px) {
@@ -673,3 +675,50 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
 }
 
 .story-next__item:hover .story-next__text { text-decoration-color: currentColor; }
+
+/* Объёмные модели в карте (narrative.js, MODELS): кадры поворота в один ряд, --pos выбирает кадр */
+.model {
+  position: absolute;
+  inset: 0;
+  --pos: 50%;
+}
+
+.model__sprite,
+.model__shine,
+.model__cloud {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+}
+
+.model__sprite {
+  background-size: 1300% 100%;
+  background-position: var(--pos) 0;
+}
+
+/* блик бежит по красному: светлая полоса, видимая только сквозь маску красного в том же кадре */
+.model__shine {
+  background-image: linear-gradient(105deg, rgba(255, 255, 255, 0) 38%, rgba(255, 255, 255, .85) 48%, rgba(255, 255, 255, .25) 53%, rgba(255, 255, 255, 0) 62%);
+  background-size: 300% 100%;
+  -webkit-mask-size: 1300% 100%;
+  mask-size: 1300% 100%;
+  -webkit-mask-position: var(--pos) 0;
+  mask-position: var(--pos) 0;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  animation: model-shine 3.2s cubic-bezier(.4, 0, .2, 1) infinite;
+}
+
+@keyframes model-shine {
+  0% { background-position: 100% 0; }
+  55%, 100% { background-position: 0% 0; }
+}
+
+.model__cloud {
+  inset: auto;
+  background-size: 100% 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .model__shine { animation: none; opacity: 0; }
+}
