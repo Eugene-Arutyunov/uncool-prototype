@@ -1,30 +1,32 @@
 /*
   Прототип «Нарратив v1». Страница /narrativev1/. Сделан из /tilesv4/ (assets/tiles-v4/tiles.js).
-  Отличия от v4:
-  — истории в ленте идут в каноническом порядке, по годам (а не случайно); после выбранной — следующие
-    по годам, затем непрочитанные более ранние; уже прочитанное не повторяется;
-  — летающие плитки догоняют прокрутку с задержкой ~0,9 с (narrative.css), текст и окна — без задержки;
-  — масштаб в пределах 5–10%, как удаление вдаль: разлетаясь, плитки чуть уменьшаются (FLY_SCALE);
-    поднимаясь снизу на свой экран, приходят чуть крупнее и уменьшаются до своего размера (RISE_SCALE);
-  — слои: новый экран всегда ближе к зрителю. Въезжающее снизу окно истории ложится поверх плиток,
-    а когда история дочитана, возвращающиеся плитки ложатся поверх её белого нижнего края (класс
-    is-tiles-front на body);
-  — значка-вступления в центре облака нет. Начало страницы — обычный блок в потоке (.intro): текст
-    «30 историй Яндекса» и под абзацем звёздное небо высотой в экран; всё просто уезжает при прокрутке.
-    Дальше лента и облака по десятилетиям: сначала облако историй до 2009 года включительно, после
-    последней из них снизу наезжает облако 2010–2019, затем облако с 2020 года (ERA_*). У плиток
-    2010-х и 2020-х нет свечения — картинки без него лежат в narrative-v1/plain/;
-  — в облаке среди плиток — анимированные артефакты: эволюция логотипа (холст с перетеканием логотипов,
-    logo-morph.js, вместо картинки «Яndex»), «Первая реклама» (время от времени помехи, как на старом
-    телевизоре) и «Народные сайты» (narod.ru в старом компьютере). Окна с текстом у них нет: реклама
-    в ленте вырастает в ролик YouTube, логотип и Народ — на весь экран (FULL);
-  — в конце первой истории — две картинки со ссылками-вопросами на «Имя «Яндекс»» и «Библию» (STORY_LINKS);
-  — плитки разлетаются в стороны только при появлении первой истории; в остальное время облако лежит
-    в экранах облака ленты и просто прокручивается вместе с ними;
-  — после первой истории справа выезжает стопка из пяти плиток и раскладывается по дуге (arcState);
-  — любая плитка на экране нажимается в любой момент и открывает свою историю (hit);
-  — стрелок вниз нет;
-  — сверху интерфейс yandex.ru/company в тёмной теме (шапка, «‹ О компании»), разметка — в index.njk.
+  Устройство:
+  — страница прокручивается нативно; всё лежит в потоке: начало (.intro), навигация (карта историй),
+    белые окна историй и разрывы между ними. Летающего слоя с плитками больше нет (слой core спрятан);
+  — лента одна и длинная: все истории по годам стоят в ней с самого начала, переход к истории только
+    перемещает по ней, ничего не перестраивая;
+  — навигация на первом экране (buildMap), по центру: сетка низких ячеек по 6 в строке — истории
+    по годам, картинка в каждой; под сеткой — широкая ячейка с тоннелем (оживает при наведении)
+    и строка состояния: они прилипают к низу экрана, пока сетка не прокручена до конца, и уезжают
+    вместе с ней; ячейка — «случайно
+    прыгнуть в новую историю» (только среди непрочитанных); в строке состояния при наведении —
+    название и мета-информация из начала истории;
+  — картинка, где один объект лежит на чёрном фоне, кадрируется по этому объекту (objectBox);
+  — прочитанные истории запоминаются (read; пока идёт разработка, при каждой загрузке список
+    сбрасывается — DEV_RESET); у каждой истории свой цвет (colorOf), прочитанные ячейки закрашены им;
+  — разрыв после истории — ровно один экран: сверху маленькая копия карты без картинок (10rem),
+    под ней самодостаточные объекты прочитанной истории (data.gaps) в одной из простых композиций:
+    один по центру; два рядом; три рядом, средний крупнее; четыре рядом; пять рядом, средний крупнее;
+    люди — ровной сеткой с небольшой разницей размеров (scene);
+  — переход к другой истории (ячейка карты, случайный прыжок, ссылка) — прыжок, который выглядит как
+    очень быстрая прокрутка к нужному месту: содержимое срывается с места и тает, звёзды на фоне
+    несутся линиями, у цели содержимое проявляется и тормозит (jump);
+  — звёздное небо — постоянный слой под страницей; при прокрутке звёзды вытягиваются в линии, которые
+    сходятся в одной точке: чем быстрее, тем ближе эта точка к экрану (drawSky);
+  — справа свой скроллбар: прогресс по всему проекту, а не по загруженной части ленты (progress);
+  — сверху интерфейс yandex.ru/company в тёмной теме (шапка, «‹ О компании»), разметка — в index.njk;
+  — к настоящему стилизация уходит: 2010-е — жёлтый фон без свечения и звёзд, 2020-е — светло-серая
+    страница с белыми окнами; шапка на них обычная светлая (theme).
 */
 (function () {
   "use strict";
@@ -49,98 +51,10 @@
     },
   });
   var grid = core.grid, h = core.h, narrow = core.narrow;
+  var still = window.matchMedia("(prefers-reduced-motion: reduce)");
   var data = JSON.parse(document.getElementById("net-data").textContent);
 
-  /* ---------- Плитки: истории из core и окошко с логотипом ---------- */
-
-  var items = core.nodes.map(function (n) { return { node: n, el: n.el, ratio: n.ratio }; });
-
-  /* Окошко с логотипом — эволюция логотипа: вместо картинки холст, на котором логотипы перетекают друг
-     в друга (logo-morph.js). Не история: нажатие ничего не открывает. Поля расстояний для перетекания
-     считаются пару секунд — начинаем сразу после загрузки страницы. */
-  var LOGO_RATIO = 640 / 360;
-  /* для ленты логотип — как история без текста: открывается на весь экран */
-  var logoNode = { id: "logo-evolution", label: "Эволюция логотипа", year: 1997, story: {}, full: true };
-  var stories = core.stories.concat([logoNode]);
-  var logoCanvas = h("canvas", "tile__canvas");
-  logoCanvas.width = 640; logoCanvas.height = 360;
-  (function () {
-    var el = h("div", "tile tile_logo tile_morph");
-    el.setAttribute("role", "img");
-    el.setAttribute("aria-label", "Эволюция логотипа Яндекса");
-    var screen = el.appendChild(h("span", "tile__screen"));
-    screen.appendChild(logoCanvas);
-    screen.style.aspectRatio = LOGO_RATIO.toFixed(4);
-    screen.appendChild(h("span", "tile__label", "Эволюция логотипа"));
-    items.push({ node: logoNode, el: el, ratio: LOGO_RATIO });
-  })();
-  window.addEventListener("load", function () {
-    setTimeout(function () { if (window.LogoMorph) window.LogoMorph(logoCanvas, "/assets/narrative-v1/logo-morph/"); }, 300);
-  });
-
-  /* «Народные сайты» в нарративе — narod.ru на экране старого компьютера (картинка со свечением, как
-     у остальных плиток; геометрия «экрана» — как в core.js: поле 15% вокруг не входит в размер плитки) */
-  function setTileImage(it, src, w, hh) {
-    var pad = Math.min(w, hh) * 0.15 / 1.3, sw = w - 2 * pad, sh = hh - 2 * pad;
-    var img = it.el.querySelector(".tile__image");
-    img.src = src;
-    img.style.width = (w / sw * 100).toFixed(3) + "%";
-    img.style.height = (hh / sh * 100).toFixed(3) + "%";
-    img.style.left = (-pad / sw * 100).toFixed(3) + "%";
-    img.style.top = (-pad / sh * 100).toFixed(3) + "%";
-    it.ratio = it.node.ratio = sw / sh;
-    it.el.querySelector(".tile__screen").style.aspectRatio = it.ratio.toFixed(4);
-  }
-  items.forEach(function (it) {
-    if (it.node && it.node.label === "Народные сайты") {
-      setTileImage(it, "/assets/tiles/narodnye-sayty.jpg", 900, 757);
-      it.node.full = true;
-    }
-  });
-
-  /* ---------- Десятилетия ----------
-     0 — до 2009 года включительно (и логотип), 1 — 2010–2019, 2 — с 2020 года. У каждого своё облако. */
-  function eraOf(node) { return node.year <= 2009 ? 0 : node.year <= 2019 ? 1 : 2; }
-  var ERAS = 3;
-  items.forEach(function (it) { it.era = eraOf(it.node); });
-
-  /* У плиток 2010-х и 2020-х нет свечения: картинка без поля вокруг экрана (размеры — px) */
-  var PLAIN = {"muzyka":[900,533],"taksi":[598,900],"navigator":[900,507],"e-zhivoy-transport":[900,499],"kinopoisk":[900,507],"meteum":[900,439],"stantsiya":[900,600],"zapravki":[900,506],"rovery":[900,599],"lavka-foto":[900,600],"bespilotniki":[900,507],"pandemiya":[900,599],"random-coffee-mug":[844,584],"narodnaya-karta-bubble":[576,360],"brauzer-logo":[758,473],"toloka":[758,474],"alisa-privet":[734,556],"eda-menyu":[480,412],"samokat-3d":[753,471]};
-  items.forEach(function (it) {
-    if (!it.era) return;
-    var img = it.el.querySelector(".tile__image");
-    var slug = img && (img.getAttribute("src") || "").split("/").pop().replace(/\.\w+$/, "");
-    var size = slug && PLAIN[slug];
-    if (!size) return;
-    img.src = "/assets/narrative-v1/plain/" + slug + ".jpg";
-    img.style.width = img.style.height = "100%";
-    img.style.left = img.style.top = "0";
-    it.ratio = it.node.ratio = size[0] / size[1];
-    it.el.querySelector(".tile__screen").style.aspectRatio = it.ratio.toFixed(4);
-    it.el.classList.add("tile_plain");
-  });
-
-  /* ---------- Облако ---------- */
-
-  /* слои: 0 — ближний, 4 — дальний; во сколько раз плитка слоя меньше плитки ближнего */
-  var LAYER_SCALE = [1, 0.86, 0.74, 0.64, 0.55];
-  /* какую долю окна плитки занимают вместе */
-  var FILL = 0.56;
-  /* сколько плиток заметно крупнее остальных и во сколько раз */
-  var BIG_COUNT = 6;
-  var BIG_SCALE = 1.9;
-  /* сжатие разброса размеров: k^SPREAD (<1 — крупные мельче, мелкие крупнее; общая площадь та же через FILL) */
-  var SPREAD = 0.85;
-  /* пары историй, которые меняются местом и размером в облаке */
-  var SWAP = [["ШАД", "Народные сайты"], ["Кинопоиск", "Навигатор"]];
-  /* Промежутки небольшие; плитки могут слегка наезжать друг на друга — не больше чем на OVERLAP px.
-     Если не помещаются и так, все плитки чуть уменьшаются. */
-  var OVERLAP = 12;
-  var EDGE = 24;
-  /* сверху облако не заходит под шапку сайта */
-  var TOP = 84;
-
-  /* случайные числа с постоянным зерном: облако одинаковое при каждой загрузке */
+  /* случайные числа с постоянным зерном */
   function random(seed) {
     return function () {
       seed |= 0; seed = seed + 0x6D2B79F5 | 0;
@@ -150,195 +64,369 @@
     };
   }
 
-  /* слой и размер каждой плитки: слои поровну, вперемешку */
-  (function () {
-    var rnd = random(11);
-    var layers = items.map(function (_, i) { return i % LAYER_SCALE.length; });
-    for (var i = layers.length - 1; i > 0; i--) {
-      var j = Math.floor(rnd() * (i + 1)), t = layers[i];
-      layers[i] = layers[j]; layers[j] = t;
-    }
-    /* несколько плиток заметно крупнее остальных; они на ближних слоях, чтобы при наезде
-       лежать сверху */
-    var big = items.map(function (it) { return { it: it, r: rnd() }; })
-      .sort(function (a, b) { return a.r - b.r; }).slice(0, BIG_COUNT).map(function (x) { return x.it; });
-    items.forEach(function (it, i) {
-      var isBig = big.indexOf(it) >= 0;
-      it.layer = isBig ? i % 2 : layers[i];
-      it.k = Math.pow((0.75 + rnd() * 0.6) * LAYER_SCALE[it.layer] * (isBig ? BIG_SCALE : 1), SPREAD);
-    });
-    /* по просьбе: пары из SWAP меняются местами и размерами — «Народные сайты» и «Навигатор» крупнее */
-    SWAP.forEach(function (pair) {
-      var a = items.filter(function (it) { return it.node && it.node.label === pair[0]; })[0];
-      var b = items.filter(function (it) { return it.node && it.node.label === pair[1]; })[0];
-      if (!a || !b) return;
-      var k = a.k, layer = a.layer;
-      a.k = b.k; a.layer = b.layer;
-      b.k = k; b.layer = layer;
-    });
-    /* новое десятилетие — ближе к зрителю: его плитки лежат поверх прежних */
-    items.forEach(function (it) {
-      it.el.dataset.layer = it.layer;
-      it.z = 5 - it.layer + it.era * 10;
-      it.el.style.zIndex = it.z;
-    });
-  })();
-
-  /* промежуток между прямоугольниками: наибольшее из расстояний по осям; меньше нуля — пересекаются */
-  function distance(a, b) {
-    var dx = Math.max(a.x - (b.x + b.w), b.x - (a.x + a.w));
-    var dy = Math.max(a.y - (b.y + b.h), b.y - (a.y + a.h));
-    return Math.max(dx, dy);
-  }
-
-  /* сколько раскладок с разным зерном пробуется и сколько мест у каждой плитки */
-  var SEEDS = 12;
-  var GROWN_TRIES = 200;
-
-  /* Одна раскладка: крупные плитки ставятся первыми; каждая из tries случайных мест выбирает то,
-     где до соседей дальше всего. worst — самый маленький промежуток, который получился. */
-  function attempt(order, base, seed, tries, W, H) {
-    var rnd = random(seed);
-    var placed = [], worst = Infinity;
-    order.forEach(function (it) {
-      var w = base * it.k * Math.sqrt(it.ratio), hh = base * it.k / Math.sqrt(it.ratio);
-      var best = null, bestScore = -Infinity;
-      for (var t = 0; t < tries; t++) {
-        var r = {
-          x: EDGE + rnd() * Math.max(0, W - 2 * EDGE - w),
-          y: TOP + rnd() * Math.max(0, H - TOP - EDGE - hh),
-          w: w, h: hh,
-        };
-        var score = Infinity;
-        for (var i = 0; i < placed.length; i++) {
-          score = Math.min(score, distance(r, placed[i].r));
-        }
-        if (score > bestScore) { bestScore = score; best = r; }
-      }
-      worst = Math.min(worst, bestScore);
-      placed.push({ it: it, r: best });
-    });
-    return { placed: placed, worst: worst };
-  }
-
-  /* Размер плиток — такой, чтобы вместе они занимали долю FILL окна. Раскладка пробуется с разными
-     зёрнами, берётся та, где наименьший промежуток больше всего; если плитки наезжают сильнее
-     OVERLAP, все чуть уменьшаются. */
-  function cloud(W, H) {
-    var area = items.reduce(function (sum, it) { return sum + it.k * it.k; }, 0);
-    var all = Math.sqrt(FILL * W * H / area);
-    var placed = [];
-    /* у каждого десятилетия своё облако; размер плиток — как если бы в облаке были все, только в почти
-       пустом облаке (2020-е) плитки крупнее, но не больше чем в полтора раза */
-    for (var era = 0; era < ERAS; era++) {
-      var order = items.filter(function (it) { return it.era === era; }).sort(function (a, b) { return b.k - a.k; });
-      if (!order.length) continue;
-      var own = order.reduce(function (sum, it) { return sum + it.k * it.k; }, 0);
-      var base = all * Math.max(1, Math.min(1.5, Math.sqrt(0.5 * area / own)));
-      var result = null;
-      for (var shrink = 0; shrink < 30; shrink++) {
-        result = null;
-        for (var seed = 1; seed <= SEEDS; seed++) {
-          var p = attempt(order, base, seed + era * 100, GROWN_TRIES, W, H);
-          if (!result || p.worst > result.worst) result = p;
-        }
-        if (result.worst >= -OVERLAP) break;
-        base *= 0.97;
-      }
-      placed = placed.concat(result.placed);
-    }
-    return placed;
-  }
-
-  /* ---------- Чтение: лента по прокрутке страницы ----------
-     В ленте по очереди: экран облака (пустой промежуток, сквозь него видно плитки), окно истории,
-     снова экран облака и так далее. Плитки лежат в фиксированном слое под лентой. */
-
-  /* окно истории: наибольшая ширина, колонка текста внутри (поля по бокам — под будущие элементы),
-     наименьшее место слева под миниатюру, px */
-  var SHEET = 1100;
-  var TEXT = 640;
-  /* длина строки текста в истории — как max-width в story.css */
-  var STORY_LINE = 520;
-  var SIDE_MIN = 180;
-  /* высота экрана облака между историями — больше окна, чтобы облако успевало собраться целиком */
-  var GAP_VH = 140;
-  /* во сколько раз уменьшается плитка, улетая за край (удаляется), и во сколько раз она крупнее,
-     пока ещё внизу, под своим экраном (ближе к зрителю) */
-  var FLY_SCALE = 0.93;
-  var RISE_SCALE = 1.07;
-
-  var reader = h("div", "reader");
-  reader.setAttribute("aria-label", "Истории");
-  document.body.appendChild(reader);
-
-  var sheets = [];   /* окна историй в ленте: {node, el, video, full} */
-  /* экраны облаков в ленте: eraGaps[e] — где поднимается облако десятилетия e */
-  var eraGaps = [], lastEra = 0;
-  /* экран после первой истории, где плитки проезжают дугой */
-  var arcGap = null;
-  var queue = [];    /* истории, которые ещё не показывались, по годам */
-
   /* канонический порядок: по году, при равном — по названию */
   function chrono(list) {
     return list.slice().sort(function (a, b) {
       return (a.year - b.year) || String(a.label).localeCompare(String(b.label), "ru");
     });
   }
+  var stories = core.stories.slice();
+  var order = chrono(stories);
 
-  function sheetWidth(W) { return narrow.matches ? W : Math.min(SHEET, W - 2 * SIDE_MIN); }
+  /* у каждой истории свой цвет: тона идут по кругу с шагом золотого угла, соседние по годам не похожи */
+  function colorOf(node) {
+    return "hsl(" + ((order.indexOf(node) * 137.508 + 48) % 360).toFixed(1) + " 85% 60%)";
+  }
 
-  /* Первый экран: текст о проекте по центру.
-     Заголовок — на 10 колонок 12-колоночной сетки (поля EDGE, промежутки GUTTER): кегль подбирается
-     так, чтобы строка заняла всю эту ширину (fitTitle). Абзац — пока заглушка. */
-  var GUTTER = 24;
-  var HERO_TEXT = "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur.";
-  var heroTitle = null, firstGap = null;
+  /* ---------- Прочитанное ----------
+     Показаться на экране мало. История прочитана, когда выполнено оба условия:
+     — на неё потрачено не меньше времени, чем нужно, чтобы бегло прочитать её текст: число слов
+       при скорости READ_WPM слов в минуту, но не меньше READ_MIN секунд. Время идёт, пока окно истории
+       занимает середину экрана, вкладка открыта и не идёт прыжок (readTick, дважды в секунду);
+     — её конец побывал на экране.
+     Названия прочитанных лежат в localStorage и переживают перезагрузку.
+     DEV_RESET — пока идёт разработка: при каждой загрузке страницы список прочитанного сбрасывается. */
+  var READ_WPM = 500, READ_MIN = 5;
+  var READ_KEY = "narrativev1-read";
+  var DEV_RESET = true;
+  var read = new Set();
+  try {
+    if (DEV_RESET) localStorage.removeItem(READ_KEY);
+    JSON.parse(localStorage.getItem(READ_KEY) || "[]").forEach(function (l) { read.add(l); });
+  } catch (e) {}
+  function saveRead() {
+    try { localStorage.setItem(READ_KEY, JSON.stringify(Array.from(read))); } catch (e) {}
+  }
+  function paintRead() {
+    document.querySelectorAll("[data-cell]").forEach(function (el) {
+      el.classList.toggle("is-read", read.has(el.dataset.cell));
+    });
+    showStatus(null);
+  }
+  function markRead(node) {
+    if (read.has(node.label)) return;
+    read.add(node.label);
+    saveRead();
+    paintRead();
+  }
 
-  /* Начало страницы — обычный блок в потоке перед лентой (.intro): текст и звёзды просто прокручиваются.
-     Он лежит под облаком, облако наезжает на него снизу. */
-  var intro = h("section", "intro");
-  var heroBox = intro.appendChild(h("div", "intro__hero")).appendChild(h("div", "reader__hero-box"));
-  heroTitle = heroBox.appendChild(h("h1", "reader__hero-title", "30 историй Яндекса"));
-  var heroText = heroBox.appendChild(h("p", "reader__hero-text", HERO_TEXT));
-  document.body.insertBefore(intro, reader);
+  /* Эволюция логотипа — холст, на котором логотипы перетекают друг в друга (logo-morph.js); стоит
+     объектом в одном из разрывов. Поля расстояний для перетекания считаются пару секунд — начинаем
+     сразу после загрузки страницы. */
+  var LOGO_RATIO = 640 / 360;
+  var logoCanvas = h("canvas", "obj__canvas");
+  logoCanvas.width = 640; logoCanvas.height = 360;
+  window.addEventListener("load", function () {
+    setTimeout(function () { if (window.LogoMorph) window.LogoMorph(logoCanvas, "/assets/narrative-v1/logo-morph/"); }, 300);
+  });
 
-  /* Звёздное небо: STAR_COUNT квадратиков 1–4 px — белые, жёлтые и фиолетовые, места с постоянным зерном.
-     Небо — ровно экран высотой и начинается под абзацем (выше звёзд нет). Блок .intro вытягивается,
-     чтобы небо уместилось. Мерцают слегка. */
-  var STAR_COUNT = 50;
-  var STAR_COLORS = ["#ffffff", "#ffd84d", "#a98bff"];
-  var stars = [];
-  (function () {
-    var rnd = random(23);
-    for (var i = 0; i < STAR_COUNT; i++) {
-      var el = intro.appendChild(h("span", "star"));
-      var size = 1 + Math.floor(Math.pow(rnd(), 2.2) * 4);
-      var color = STAR_COLORS[Math.floor(rnd() * STAR_COLORS.length)];
-      el.style.cssText = "width:" + size + "px;height:" + size + "px;background:" + color + ";color:" + color +
-        ";--blink:" + (2 + rnd() * 4).toFixed(1) + "s;--delay:" + (-rnd() * 6).toFixed(1) + "s";
-      stars.push({ el: el, x: 0.02 + rnd() * 0.96, y: 0.01 + rnd() * 0.98 });
+  /* ---------- Картинки ----------
+     Все картинки — со свечением на чёрном поле: поле 15% вокруг «экрана» в размер не входит и выходит
+     за края (смешивание screen). place ставит картинку t так, чтобы в рамке box оказалась область area. */
+  function fieldOf(t) { return Math.min(t.w, t.h) * 0.15 / 1.3; }
+  function screenOf(t) {
+    var pad = fieldOf(t);
+    return { x: pad, y: pad, w: t.w - 2 * pad, h: t.h - 2 * pad };
+  }
+  function place(img, t, area) {
+    img.style.width = (t.w / area.w * 100).toFixed(3) + "%";
+    img.style.height = (t.h / area.h * 100).toFixed(3) + "%";
+    img.style.left = (-area.x / area.w * 100).toFixed(3) + "%";
+    img.style.top = (-area.y / area.h * 100).toFixed(3) + "%";
+  }
+
+  /* Кадрирование по объекту. Если на картинке один объект на чёрном фоне (а не фотография во весь
+     «экран»), ячейка карты показывает его крупно: рамка — по границам светлого, с небольшим полем под
+     свечение. Светлым считается пиксель ярче CROP_LEVEL; строки и столбцы, где таких меньше двух, — фон.
+     Объект, который и так занимает больше CROP_SHARE «экрана», не кадрируется. Исключения — nocrop
+     в scenes.json. */
+  var CROP_LEVEL = 90, CROP_SHARE = 0.8, CROP_FIELD = 0.06;
+  var NOCROP = data.nocrop || [];
+  function objectBox(img, t) {
+    var n = 96, c = document.createElement("canvas");
+    c.width = c.height = n;
+    var x = c.getContext("2d", { willReadFrequently: true }), d;
+    try { x.drawImage(img, 0, 0, n, n); d = x.getImageData(0, 0, n, n).data; } catch (e) { return null; }
+    var cols = [], rows = [], i;
+    for (i = 0; i < n; i++) { cols[i] = 0; rows[i] = 0; }
+    for (var yy = 0; yy < n; yy++) for (var xx = 0; xx < n; xx++) {
+      i = (yy * n + xx) * 4;
+      if (Math.max(d[i], d[i + 1], d[i + 2]) > CROP_LEVEL) { cols[xx]++; rows[yy]++; }
     }
-  })();
+    function span(a) {
+      var lo = 0, hi = n - 1;
+      while (lo < hi && a[lo] < 2) lo++;
+      while (hi > lo && a[hi] < 2) hi--;
+      return [lo, hi + 1];
+    }
+    var sx = span(cols), sy2 = span(rows), full = screenOf(t);
+    var w = (sx[1] - sx[0]) / n * t.w, hh = (sy2[1] - sy2[0]) / n * t.h;
+    if (w * hh > CROP_SHARE * full.w * full.h || w < 0.05 * t.w || hh < 0.05 * t.h) return null;
+    var m = CROP_FIELD * Math.max(w, hh);
+    return { x: sx[0] / n * t.w - m, y: sy2[0] / n * t.h - m, w: w + 2 * m, h: hh + 2 * m };
+  }
 
-  function placeStars() {
-    var W = document.documentElement.clientWidth, H = window.innerHeight;
-    var base = intro.getBoundingClientRect().top;
-    var top = heroText.getBoundingClientRect().bottom - base + 24;
-    intro.style.height = Math.max(H, top + H).toFixed(0) + "px";
-    stars.forEach(function (s) {
-      var x = s.x * W, y = top + s.y * H;
-      s.el.style.left = x.toFixed(1) + "px";
-      s.el.style.top = y.toFixed(1) + "px";
+  /* картинка истории в квадратной ячейке карты: вписана целиком, по центру */
+  function picture(cell, node) {
+    var t = data.tiles["story:" + node.label];
+    if (!t) { cell.appendChild(h("span", "map__name", node.label)); return; }
+    var pic = cell.appendChild(h("span", "map__pic"));
+    var img = pic.appendChild(h("img", "map__image"));
+    img.alt = "";
+    function fit(area) {
+      var r = area.w / area.h;
+      pic.style.aspectRatio = r.toFixed(4);
+      pic.style.width = (r >= 1 ? 100 : 100 * r).toFixed(2) + "%";
+      place(img, t, area);
+    }
+    fit(screenOf(t));
+    if (NOCROP.indexOf(node.label) < 0) {
+      img.addEventListener("load", function () {
+        var box = objectBox(img, t);
+        if (box) { fit(box); cell.classList.add("is-cropped"); }
+      });
+    }
+    img.src = t.src;
+  }
+
+  /* ---------- Карта историй ----------
+     Большая — навигация на первом экране; маленькая (mini) — в начале каждого разрыва, без картинок.
+     Слева сетка ячеек по MAP_ROW в строке (истории по годам, пустые ячейки добивают последнюю строку),
+     справа большая ячейка случайного прыжка, внизу строка состояния. */
+  var MAP_ROW = 6;
+  var statusEl = null, resetEl = null;
+
+  function buildMap(mini, here) {
+    var el = h("nav", mini ? "map map_mini" : "map");
+    el.setAttribute("aria-label", "Все истории");
+    /* строка состояния: у большой карты — showStatus, у маленькой — название истории или подпись прыжка */
+    var miniText = null;
+    function say(what) {
+      if (!mini) { showStatus(what); return; }
+      miniText.textContent = what === "jump" ? JUMP_TEXT : what ? what.label + ", " + what.year : "";
+    }
+    var cells = el.appendChild(h("div", "map__grid"));
+    order.forEach(function (node) {
+      var b = cells.appendChild(h("button", "map__cell"));
+      b.type = "button";
+      b.dataset.cell = node.label;
+      b.style.setProperty("--c", colorOf(node));
+      b.setAttribute("aria-label", node.label + ", " + node.year);
+      if (read.has(node.label)) b.classList.add("is-read");
+      if (node === here) b.classList.add("is-here");
+      if (!mini) picture(b, node);
+      b.addEventListener("mouseenter", function () { say(node); });
+      b.addEventListener("mouseleave", function () { say(null); });
+      b.addEventListener("focus", function () { say(node); });
+      b.addEventListener("blur", function () { say(null); });
+      b.addEventListener("click", function () { open(node); });
+    });
+    for (var i = order.length; i % MAP_ROW; i++) cells.appendChild(h("span", "map__cell map__cell_empty"));
+    /* у большой карты ячейка прыжка и строка состояния — в подвале, который прилипает к низу экрана */
+    var foot = mini ? el : el.appendChild(h("div", "map__foot"));
+    var jumpEl = foot.appendChild(h("button", "map__jump"));
+    jumpEl.type = "button";
+    jumpEl.addEventListener("click", function () { randomJump(here); });
+    jumpEl.addEventListener("mouseenter", function () { say("jump"); });
+    jumpEl.addEventListener("mouseleave", function () { say(null); });
+    if (mini) {
+      jumpEl.setAttribute("aria-label", JUMP_TEXT);
+      miniText = el.appendChild(h("span", "map__status")).appendChild(h("span", "map__status-text"));
+    } else {
+      jumpEl.appendChild(holeCanvas);
+      /* подпись — по центру тоннеля, в одну строку */
+      jumpEl.appendChild(h("span", "map__jump-text", JUMP_TEXT));
+      jumpEl.addEventListener("mouseenter", function () { holeOn(true); });
+      jumpEl.addEventListener("mouseleave", function () { holeOn(false); });
+      var bar = foot.appendChild(h("div", "map__status"));
+      statusEl = bar.appendChild(h("span", "map__status-text"));
+      resetEl = bar.appendChild(h("button", "map__reset", "сбросить прочитанное"));
+      resetEl.type = "button";
+      resetEl.addEventListener("click", function () {
+        read.clear();
+        sheets.forEach(function (s) { s.time = 0; s.end = false; });
+        saveRead();
+        paintRead();
+      });
+      showStatus(null);
+      watchMap(el);
+    }
+    return el;
+  }
+
+  /* ---------- Картинки большой карты следят за курсором ----------
+     Пока курсор над картой, каждая картинка повёрнута «лицом» к нему: точка взгляда — над курсором
+     на высоте LOOK_DEPTH ширин ячейки, дальше LOOK_TURN × 90° картинка не повернётся. Картинка под
+     курсором за ним не ездит, только увеличивается (narrative.css). Курсор ушёл с карты — всё плавно
+     возвращается.
+     Поворачивается только transform у картинки; при prefers-reduced-motion слежения нет. */
+  var LOOK_DEPTH = 2.2, LOOK_TURN = 0.8;
+  var lookPics = [], lookAt = null, lookQueued = false;
+
+  function watchMap(el) {
+    lookPics = Array.prototype.map.call(el.querySelectorAll(".map__pic"), function (pic) {
+      return { pic: pic, cell: pic.parentNode };
+    });
+    el.addEventListener("pointermove", function (event) {
+      if (still.matches || event.pointerType === "touch") return;
+      lookAt = { x: event.clientX, y: event.clientY };
+      el.classList.add("is-look");
+      if (!lookQueued) { lookQueued = true; requestAnimationFrame(look); }
+    });
+    el.addEventListener("pointerleave", function () {
+      lookAt = null;
+      el.classList.remove("is-look");
+      lookPics.forEach(function (o) {
+        ["--rx", "--ry"].forEach(function (v) { o.pic.style.removeProperty(v); });
+      });
     });
   }
 
+  function look() {
+    lookQueued = false;
+    if (!lookAt) return;
+    var deg = LOOK_TURN * 180 / Math.PI;
+    lookPics.forEach(function (o) {
+      var r = o.cell.getBoundingClientRect(), size = r.width;
+      var dx = lookAt.x - (r.left + size / 2), dy = lookAt.y - (r.top + r.height / 2);
+      var depth = LOOK_DEPTH * size, st = o.pic.style;
+      st.setProperty("--persp", (size * 5).toFixed(0) + "px");
+      /* курсор правее — картинка поворачивается вправо; ниже — наклоняется вниз */
+      st.setProperty("--ry", (Math.atan(dx / depth) * deg).toFixed(2) + "deg");
+      st.setProperty("--rx", (-Math.atan(dy / depth) * deg).toFixed(2) + "deg");
+    });
+  }
+
+  /* строка состояния: год, название и мета-информация из начала истории (юнит, технологии) — в строчку, по центру */
+  function showStatus(what) {
+    if (!statusEl) return;
+    statusEl.textContent = "";
+    var left = order.filter(function (n) { return !read.has(n.label); }).length;
+    if (what === "jump") {
+      statusEl.appendChild(h("b", null, JUMP_TEXT));
+      statusEl.appendChild(h("span", null, left ? "непрочитанных: " + left : "все истории прочитаны, выберем любую"));
+    } else if (what) {
+      var s = what.story;
+      /* год — первым */
+      statusEl.appendChild(h("span", null, s.year + (s.approx ? ", примерно" : "")));
+      statusEl.appendChild(h("b", null, s.title || what.label));
+      [s.unit, (s.techs || []).join(", "),
+        read.has(what.label) ? "прочитано" : ""].forEach(function (text) {
+        if (text) statusEl.appendChild(h("span", null, String(text)));
+      });
+    } else {
+      statusEl.appendChild(h("span", null, "Историй: " + order.length));
+      statusEl.appendChild(h("span", null, "прочитано: " + (order.length - left)));
+    }
+    resetEl.hidden = left === order.length;
+  }
+
+  /* случайный прыжок: только среди непрочитанных; если прочитано всё — в любую, кроме текущей */
+  var JUMP_TEXT = "Случайно прыгнуть в новую историю";
+  function randomJump(here) {
+    var pool = order.filter(function (n) { return !read.has(n.label) && n !== here; });
+    if (!pool.length) pool = order.filter(function (n) { return n !== here; });
+    open(pool[Math.floor(Math.random() * pool.length)]);
+  }
+
+  /* ---------- Чёрная дыра в ячейке случайного прыжка ----------
+     Холст, только радиальные градиенты: дальнее свечение и мягкие светящиеся кольца тоннеля, которые
+     складываются светом; к центру темнеет. В покое картинка неподвижна; при наведении кольца бегут к краям. */
+  var holeCanvas = h("canvas", "map__hole");
+  var holeCtx = holeCanvas.getContext("2d");
+  var holeFast = false, holeTime = 0, holeLast = 0, holeW = 0, holeH = 0;
+  var RINGS = 7;
+  var RING_COLORS = ["255,255,255", "255,216,77", "169,139,255"];
+
+  function sizeHole() {
+    var r = holeCanvas.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    holeW = r.width; holeH = r.height;
+    holeCanvas.width = Math.round(holeW * dpr); holeCanvas.height = Math.round(holeH * dpr);
+    holeCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawHole();
+  }
+
+  function drawHole() {
+    var c = holeCtx, cx = holeW / 2, cy = holeH / 2, R = Math.hypot(holeW, holeH) * 0.6;
+    c.globalCompositeOperation = "source-over";
+    c.globalAlpha = 1;
+    c.clearRect(0, 0, holeW, holeH);
+    if (!holeW) return;
+    var r0 = Math.min(holeW, holeH) * 0.13, g, i;
+    c.globalCompositeOperation = "lighter";
+    /* дальнее свечение */
+    g = c.createRadialGradient(cx, cy, 0, cx, cy, R * 0.8);
+    g.addColorStop(0, "rgba(169,139,255,.3)");
+    g.addColorStop(0.5, "rgba(120,80,255,.1)");
+    g.addColorStop(1, "rgba(120,80,255,0)");
+    c.fillStyle = g;
+    c.fillRect(0, 0, holeW, holeH);
+    /* кольца тоннеля: чем дальше от центра, тем шире и мягче */
+    for (i = 0; i < RINGS; i++) {
+      var s = (i / RINGS + holeTime * 0.1) % 1;
+      var r = r0 + (R - r0) * Math.pow(s, 1.8), half = r * 0.22 + 4;
+      var alpha = Math.min(1, s * 4) * (1 - s) * 0.5;
+      g = c.createRadialGradient(cx, cy, Math.max(0, r - half), cx, cy, r + half);
+      g.addColorStop(0, "rgba(" + RING_COLORS[i % 3] + ",0)");
+      g.addColorStop(0.5, "rgba(" + RING_COLORS[i % 3] + "," + alpha.toFixed(3) + ")");
+      g.addColorStop(1, "rgba(" + RING_COLORS[i % 3] + ",0)");
+      c.fillStyle = g;
+      c.fillRect(0, 0, holeW, holeH);
+    }
+    c.globalCompositeOperation = "source-over";
+  }
+
+  function holeOn(on) {
+    if (on && !holeFast && !still.matches) { holeLast = 0; requestAnimationFrame(holeTick); }
+    holeFast = on;
+  }
+
+  function holeTick(now) {
+    if (!holeFast) return;
+    requestAnimationFrame(holeTick);
+    holeTime += holeLast ? Math.min(0.1, (now - holeLast) / 1000) * 3 : 0;
+    holeLast = now;
+    drawHole();
+  }
+
+  /* ---------- Лента ----------
+     В потоке по очереди: карта историй, окно истории, разрыв, окно истории, разрыв и так далее. */
+
+  /* окно истории: наибольшая ширина, колонка текста внутри, наименьшее поле по бокам, px */
+  var SHEET = 1100;
+  var TEXT = 640;
+  var SIDE_MIN = 180;
+  var EDGE = 24;
+
+  var reader = h("div", "reader");
+  reader.setAttribute("aria-label", "Истории");
+  document.body.appendChild(reader);
+
+  var sheets = [];   /* окна историй в ленте: {node, el} */
+  var mapEl = null;
+
+  function sheetWidth(W) { return narrow.matches ? W : Math.min(SHEET, W - 2 * SIDE_MIN); }
+
+  /* Первый экран: заголовок — на 10 колонок 12-колоночной сетки (поля EDGE, промежутки GUTTER): кегль
+     подбирается так, чтобы строка заняла всю эту ширину (fitTitle). Абзац той же ширины — текст с главной
+     (src/index.njk), конец переписан под нарратив. Сразу под ними — карта историй. */
+  var GUTTER = 24;
+  var HERO_TEXT = "Яндекс начинался с поисковика, который понимал русский язык, а вырос в десятки сервисов, которыми пользуются каждый день. За это время накопилось много историй: про то, как появлялись продукты, откуда брались названия и почему некоторые решения сначала казались странными. Здесь мы собрали 30 таких историй. Вместе они складываются в одну — про то, как компания думала, ошибалась и придумывала новое.";
+  var intro = h("section", "intro");
+  var heroBox = intro.appendChild(h("div", "intro__hero")).appendChild(h("div", "reader__hero-box"));
+  var heroTitle = heroBox.appendChild(h("h1", "reader__hero-title", "30 историй Яндекса"));
+  var heroText = heroBox.appendChild(h("p", "reader__hero-text", HERO_TEXT));
+  document.body.insertBefore(intro, reader);
+
   function fitTitle() {
-    if (!heroTitle) return;
     var W = document.documentElement.clientWidth;
     var col = (W - 2 * EDGE - 11 * GUTTER) / 12;
     var span = 10 * col + 9 * GUTTER;
     heroTitle.style.width = span.toFixed(1) + "px";
+    heroText.style.width = span.toFixed(1) + "px";
+    /* карта историй — той же ширины, что заголовок */
+    if (mapEl && !narrow.matches) mapEl.style.width = span.toFixed(1) + "px";
+    else if (mapEl) mapEl.style.width = "";
     /* ширина строки при кегле 100 px → нужный кегль */
     heroTitle.style.fontSize = "100px";
     var probe = document.createRange();
@@ -347,13 +435,170 @@
     heroTitle.style.fontSize = (100 * k * 0.995).toFixed(1) + "px";
   }
 
+  /* ---------- Звёздное небо и линии ----------
+     Постоянный слой под всей страницей (холст во весь экран). В покое — звёзды: мелкие квадратики 1–4 px,
+     места с постоянным зерном, слегка мерцают. Три слоя глубины: при прокрутке ближние едут быстрее
+     дальних (доля STAR_DEPTH от прокрутки), по вертикали небо зациклено.
+     При прокрутке звёзды вытягиваются в линии, и линии сходятся в одной точке — как перед прыжком
+     в гиперпространство. Точка схода лежит на вертикали через центр экрана, позади по ходу движения
+     (листаем вниз — сверху): линии расходятся туда, куда летим. На малой скорости она очень далеко за
+     экраном (VANISH_FAR высот экрана), и линии почти параллельны; чем быстрее, тем она ближе: на скорости
+     VANISH_SPEED px/с — вдвое ближе. При обычной прокрутке она так и остаётся далеко; к экрану подходит
+     только в прыжке (jump), где скорость огромная. Дальше от точки схода — линия длиннее.
+     У каждой темы своя графика (SKY): космос — тонкие светящиеся линии трёх цветов и звёзды в покое;
+     жёлтая — широкие белые и чёрные полосы; светло-серая — очень тонкие полупрозрачные тёмные линии, длиннее.
+     На жёлтой и серой в покое ничего нет: линии появляются только в движении. skyEra (0…2) — какая тема
+     сейчас, дробное значение — переход: цвет, толщина и остальное плавно меняются от одной графики
+     к другой (и при прокрутке между десятилетиями, и в прыжке).
+     vel — сглаженная скорость прокрутки, jumpVel — скорость прыжка, skyShift — путь, который звёзды
+     пролетели в прыжках. */
+  var STAR_AREA = 9000;                 /* одна звезда на столько px² экрана */
+  var STAR_DEPTH = [0.05, 0.12, 0.24];
+  var STREAK = 0.04, STREAK_MAX = 220;  /* длина линии: px на px/с скорости (на ближнем слое) и предел */
+  var VANISH_FAR = 60, VANISH_SPEED = 4500;
+  /* графика по темам: colors — цвета линий; толщина = размер звезды × mult + add; glow — свечение, px;
+     rest — видимость в покое; alpha — непрозрачность линий; long — во сколько раз линии длиннее */
+  var SKY = [
+    { colors: [[255, 255, 255], [255, 216, 77], [169, 139, 255]], mult: 1, add: 0, glow: 6, rest: 1, alpha: 1, long: 1 },
+    { colors: [[255, 255, 255], [20, 20, 20]], mult: 5, add: 6, glow: 0, rest: 0, alpha: 1, long: 1 },
+    { colors: [[26, 26, 26]], mult: 0, add: 0.6, glow: 0, rest: 0, alpha: 0.3, long: 1.8 },
+  ];
+  var sky = document.createElement("canvas");
+  sky.className = "sky";
+  sky.setAttribute("aria-hidden", "true");
+  var skyCtx = sky.getContext("2d");
+  document.body.insertBefore(sky, intro);
+  var stars = [], skyW = 0, skyH = 0, skyEra = 0;
+
+  function buildSky(W, H) {
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    skyW = W; skyH = H;
+    sky.width = Math.round(W * dpr); sky.height = Math.round(H * dpr);
+    skyCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var rnd = random(23);
+    stars = [];
+    for (var i = 0, n = Math.round(W * H / STAR_AREA); i < n; i++) {
+      var size = 1 + Math.floor(Math.pow(rnd(), 2.2) * 4);
+      stars.push({
+        x: rnd() * W, y: rnd() * H, size: size,
+        /* крупные звёзды — ближние */
+        depth: STAR_DEPTH[Math.min(2, Math.floor((size - 1) / 1.5 + rnd() * 0.8))],
+        pick: Math.floor(rnd() * 60),
+        blink: 0.4 + rnd() * 1.2, phase: rnd() * 6.28,
+      });
+    }
+  }
+
+  function drawSky(now) {
+    var c = skyCtx;
+    c.clearRect(0, 0, skyW, skyH);
+    if (!stars.length) return;
+    var v = still.matches ? 0 : vel + jumpVel, a = Math.abs(v);
+    /* две соседние графики и доля перехода между ними */
+    var e = Math.max(0, Math.min(SKY.length - 1, skyEra));
+    var A = SKY[Math.floor(e)], B = SKY[Math.min(SKY.length - 1, Math.floor(e) + 1)], f = e - Math.floor(e);
+    var rest = lerp(A.rest, B.rest, f);
+    if (rest <= 0.01 && a < 1) return;
+    var cap = STREAK_MAX * (1 + 2 * jumpK) * lerp(A.long, B.long, f);
+    var wrap = skyH + 3 * STREAK_MAX;
+    var time = (now || performance.now()) / 1000;
+    /* точка схода: расстояние от центра экрана, px; позади по ходу движения */
+    var far = VANISH_FAR * skyH / (1 + Math.pow(a / VANISH_SPEED, 2));
+    var vx = skyW / 2, vy = skyH / 2 - (v >= 0 ? far : -far);
+    var mult = lerp(A.mult, B.mult, f), add = lerp(A.add, B.add, f);
+    c.shadowBlur = lerp(A.glow, B.glow, f);
+    c.lineCap = "butt";
+    stars.forEach(function (st) {
+      var y = st.y * wrap / skyH - (still.matches ? 0 : (sy + skyShift) * st.depth);
+      y = ((y % wrap) + wrap) % wrap - 1.5 * STREAK_MAX;
+      var x0 = st.x + st.size / 2, y0 = y + st.size / 2;
+      var dx = x0 - vx, dy = y0 - vy, d = Math.hypot(dx, dy) || 1;
+      /* предел длины мягкий: линия подходит к нему плавно и так же плавно укорачивается */
+      var len = cap * (1 - Math.exp(-a * STREAK * lerp(A.long, B.long, f) * st.depth / STAR_DEPTH[2] * Math.min(2, d / (far + skyH / 2)) / cap));
+      var twinkle = still.matches ? 1 : 0.72 + 0.28 * Math.sin(time * st.blink + st.phase);
+      var alpha = lerp(rest * twinkle, lerp(A.alpha, B.alpha, f), clamp01(len / 12));
+      if (alpha <= 0.01) return;
+      var ca = A.colors[st.pick % A.colors.length], cb = B.colors[st.pick % B.colors.length];
+      var color = "rgb(" + Math.round(lerp(ca[0], cb[0], f)) + "," + Math.round(lerp(ca[1], cb[1], f)) + "," + Math.round(lerp(ca[2], cb[2], f)) + ")";
+      c.globalAlpha = alpha;
+      c.fillStyle = c.strokeStyle = c.shadowColor = color;
+      if (len < 1) { c.fillRect(st.x, y, st.size, st.size); return; }
+      /* звезда летит к точке схода — хвост тянется от неё, в сторону движения страницы */
+      c.lineWidth = Math.max(0.5, st.size * mult + add);
+      c.beginPath();
+      c.moveTo(x0 - dx / d * st.size / 2, y0 - dy / d * st.size / 2);
+      c.lineTo(x0 + dx / d * len, y0 + dy / d * len);
+      c.stroke();
+    });
+    c.globalAlpha = 1;
+  }
+  setInterval(function () { if (!ticking && !document.hidden && !still.matches) drawSky(); }, 125);
+
+  /* ---------- Прыжок ----------
+     Переход к далёкой истории выглядит как очень быстрая прокрутка к ней, но всю дорогу страница
+     не проезжает. Содержимое срывается с места в сторону цели и тает (первая треть, JUMP_RUN экрана пути);
+     пока его не видно, страница встаёт за JUMP_RUN экрана до цели; в последней трети содержимое
+     проявляется и, тормозя, доезжает до места. Эффект — на фоне: всё это время звёзды несутся со скоростью
+     до JUMP_SPEED px/с и вытягиваются в линии, которые сходятся в одной точке (drawSky). Фон и графика
+     линий за время прыжка плавно переходят от темы исходного места к теме цели (theme).
+     jumpK (0…1) — насколько прыжок в разгаре. При prefers-reduced-motion страница просто встаёт на место. */
+  /* разгон короткий (доля JUMP_IN времени), торможение длинное и мягкое (доля JUMP_OUT) */
+  var JUMP_MS = 1700, JUMP_IN = 0.24, JUMP_OUT = 0.58, JUMP_RUN = 0.8, JUMP_SPEED = 36000;
+  var jumping = null, jumpK = 0, jumpVel = 0, skyShift = 0;
+
+  /* куда прокрутить, чтобы окно истории встало у верха экрана */
+  function topOf(el) { return el.getBoundingClientRect().top + window.scrollY - window.innerHeight * 0.08; }
+
+  function jump(el) {
+    if (still.matches) { window.scrollTo(0, topOf(el)); return; }
+    if (jumping) return;
+    var from = window.scrollY, to = topOf(el);
+    jumping = {
+      start: performance.now(), last: 0, el: el, from: from, dir: to >= from ? 1 : -1,
+      run: Math.min(JUMP_RUN * window.innerHeight, Math.abs(to - from) / 2),
+      era0: skyEra, era1: eraOf((sheets.filter(function (s) { return s.el === el; })[0] || {}).node || { year: 0 }), p: 0,
+    };
+    requestAnimationFrame(jumpFrame);
+  }
+
+  function jumpFrame(now) {
+    var j = jumping;
+    if (!j) return;
+    /* время кадра бывает чуть раньше начала прыжка */
+    var p = Math.min(1, Math.max(0, (now - j.start) / JUMP_MS));
+    var dt = j.last ? Math.min(0.1, (now - j.last) / 1000) : 0;
+    j.last = now;
+    j.p = p;
+    var a = clamp01(p / JUMP_IN), b = clamp01((1 - p) / JUMP_OUT), y;
+    var sa = a * a * (3 - 2 * a), sb = b * b * (3 - 2 * b);
+    /* скорость звёзд: быстро набирается и долго, с длинным хвостом, затухает */
+    jumpK = Math.min(sa, Math.pow(sb, 1.7));
+    /* содержимое проявляется раньше, чем затихают линии, — к концу оно уже на виду и доезжает */
+    var hidden = Math.min(sa, clamp01(sb * 1.6));
+    if (p < 0.35) {
+      /* разгон: содержимое уезжает в сторону цели */
+      y = j.from + j.dir * j.run * a * a * a;
+    } else {
+      /* торможение у цели: остаток пути тает плавно, без обрыва в конце; место цели меряется
+         на каждом кадре — лента могла чуть сдвинуться */
+      y = topOf(j.el) - j.dir * j.run * Math.pow(b, 4);
+    }
+    jumpVel = j.dir * JUMP_SPEED * jumpK;
+    skyShift += jumpVel * dt;
+    reader.style.opacity = intro.style.opacity = (1 - hidden).toFixed(3);
+    window.scrollTo(0, y);
+    if (p >= 1) {
+      jumping = null;
+      jumpK = 0; jumpVel = 0;
+      reader.style.opacity = intro.style.opacity = "";
+      window.scrollTo(0, topOf(j.el));
+    }
+    frame();
+    if (jumping) requestAnimationFrame(jumpFrame);
+  }
+
   /* В конце первой истории — две картинки в две колонки, под каждой вопрос-ссылка на свою историю */
-  var STORY_LINKS = {
-    "Морфология и поиск": [
-      { label: "Имя «Яндекс»", img: "/assets/narrative-v1/end/indexer.jpg", text: "А откуда взялся Яндекс?" },
-      { label: "Библия", img: "/assets/narrative-v1/end/bibliya.jpg", text: "И причём тут Библия?" },
-    ],
-  };
+  var STORY_LINKS = data.links || {};
   function storyLinks(node) {
     var links = STORY_LINKS[node.label];
     if (!links) return null;
@@ -374,540 +619,304 @@
     return box;
   }
 
-  /* экран облака: пустой, сквозь него видно плитки */
-  function gap(first) {
-    return h("div", first ? "reader__gap reader__gap_first" : "reader__gap");
+  /* ---------- Разрывы между историями ----------
+     Разрыв — ровно один экран. Сверху маленькая карта историй, под ней — самодостаточные объекты только
+     что прочитанной истории (data.gaps, собирает narrative-v1.11tydata.js): событие, технология или
+     продукт, человек, эволюция логотипа; под каждым подпись. Историй они не открывают.
+     Композиции простые: один объект — по центру; два — рядом; три — рядом, средний крупнее; четыре —
+     рядом; пять — рядом, средний крупнее. Крупным в середину встаёт первый объект списка (события идут
+     раньше технологий). Люди — ровной сеткой по шесть в строке, размеры чуть разные (PEOPLE_SIZE).
+     Размеры и расстановка — в narrative.css (.scene_*). Если объектов нет, в разрыве только карта. */
+  var GAPS = data.gaps || {};
+  var PEOPLE_SIZE = [0.88, 1.08];
+
+  function makeObject(o) {
+    var el = h("figure", "obj obj_" + o.kind);
+    var screen = el.appendChild(h("span", "obj__screen"));
+    var ratio = LOGO_RATIO, title = o.title;
+    if (o.kind === "logo") {
+      screen.appendChild(logoCanvas);
+      title = "Эволюция логотипа";
+    } else {
+      var t = { w: o.w, h: o.h }, area = screenOf(t);
+      var img = screen.appendChild(h("img", "obj__image"));
+      img.alt = "";
+      img.loading = "lazy";
+      place(img, t, area);
+      img.src = o.src;
+      ratio = area.w / area.h;
+    }
+    el.style.setProperty("--ratio", ratio.toFixed(4));
+    var cap = el.appendChild(h("figcaption", "obj__caption"));
+    if (title) cap.appendChild(h("b", null, title));
+    if (o.text) cap.appendChild(h("span", null, o.text));
+    return el;
+  }
+
+  function scene(list, seed) {
+    var n = list.length, people = list[0].kind === "person";
+    var box = h("div", people ? "scene scene_people" : "scene scene_row scene_" + Math.min(n, 5));
+    var rnd = random(47 + seed);
+    /* нечётное число: первый объект — в середину, крупно */
+    var mid = !people && n % 2 === 1 ? (Math.min(n, 5) - 1) / 2 : -1;
+    var rest = mid >= 0 ? list.slice(1, 5) : list.slice(0, people ? list.length : 4);
+    if (mid >= 0) rest.splice(mid, 0, list[0]);
+    rest.forEach(function (o, i) {
+      var el = box.appendChild(makeObject(o));
+      if (i === mid) el.classList.add("obj_big");
+      if (people) el.style.setProperty("--k", (PEOPLE_SIZE[0] + rnd() * (PEOPLE_SIZE[1] - PEOPLE_SIZE[0])).toFixed(3));
+    });
+    return box;
+  }
+
+  function gapAfter(node) {
+    var el = h("div", "reader__gap");
+    el.appendChild(buildMap(true, node));
+    var list = GAPS[node.label];
+    if (list && list.length) el.appendChild(scene(list, order.indexOf(node)));
+    else el.classList.add("reader__gap_empty");
+    return el;
   }
 
   function addSheet(node) {
-    /* первая история нового десятилетия: экран облака перед ней — место, где поднимается его облако */
-    var era = eraOf(node);
-    if (era > lastEra) {
-      var g = reader.lastChild;
-      if (!g || eraGaps.indexOf(g) >= 0) g = reader.appendChild(gap(false));
-      g.classList.add("reader__gap_era");
-      eraGaps[era] = g;
-      lastEra = era;
-    }
-    /* у истории с видео и у артефактов на весь экран вместо окна с текстом — пустое место в ленте:
-       их плитка сама вырастает в ролик или на весь экран */
-    var video = node.story.video, full = !video && !!node.full;
-    var el = h(video || full ? "div" : "article", video || full ? "reader__sheet reader__sheet_video" : "reader__sheet");
+    var el = h("article", "reader__sheet");
     el.dataset.story = node.label + ", " + node.year;
-    if (!video && !full) {
-      el.appendChild(core.render(node));
-      var links = storyLinks(node);
-      if (links) el.appendChild(links);
-    }
+    el.appendChild(core.render(node));
+    var links = storyLinks(node);
+    if (links) el.appendChild(links);
     reader.appendChild(el);
-    var after = reader.appendChild(gap(false));
-    /* после первой истории плитки не возвращаются в облако, а проезжают дугой (ARC_*) */
-    if (!sheets.length) { after.classList.add("reader__gap_arc"); arcGap = after; }
-    sheets.push({ node: node, el: el, video: video || null, full: full });
-    queue = queue.filter(function (n) { return n !== node; });
+    reader.appendChild(gapAfter(node));
+    /* сколько секунд нужно на чтение: по числу слов в тексте (текст лежит в shadow DOM) */
+    var body = el.firstChild, words = ((body.shadowRoot || body).textContent || "").trim().split(/\s+/).length;
+    sheets.push({ node: node, el: el, need: Math.max(READ_MIN, words / READ_WPM * 60), time: 0, end: false });
   }
 
-  /* Лента готова с самого начала: после первых экранов — облако, за ним истории и артефакты по годам,
-     так что листать можно и без нажатия. */
+  /* Лента готова с самого начала и больше не меняется: карта, за ней все истории по годам */
   function startRibbon() {
     reader.textContent = "";
     sheets = [];
-    arcGap = null;
-    firstGap = reader.appendChild(gap(true));
-    eraGaps = [firstGap];
-    lastEra = 0;
+    mapEl = reader.appendChild(h("div", "reader__nav"));
+    mapEl.appendChild(buildMap(false, null));
     fitTitle();
-    queue = chrono(stories);
+    order.forEach(addSheet);
     document.body.classList.add("is-reading");
-    more();
   }
 
-  /* Нажатие на историю: всё, что в ленте ниже открытого экрана облака, убирается, следующей встаёт
-     выбранная, за ней — очередь по годам. Страница едет к выбранной. */
-  function open(node, from) {
-    /* история уже в ленте — просто к ней */
-    var already = sheets.filter(function (s) { return s.node === node; })[0];
-    if (already) {
-      var at = already.el.getBoundingClientRect().top + window.scrollY;
-      window.scrollTo({ top: at - window.innerHeight * 0.08, behavior: still.matches ? "auto" : "smooth" });
-      return;
+  /* Переход к истории: близко (меньше полутора экранов) страница едет обычной прокруткой,
+     далеко — прыжком. Лента при этом не меняется. */
+  function open(node) {
+    if (jumping) return;
+    var s = sheets.filter(function (x) { return x.node === node; })[0];
+    if (!s) return;
+    if (Math.abs(topOf(s.el) - window.scrollY) < 1.5 * window.innerHeight) {
+      window.scrollTo({ top: topOf(s.el), behavior: still.matches ? "auto" : "smooth" });
+    } else {
+      jump(s.el);
     }
-    var keep = 0;
-    sheets.forEach(function (s, i) {
-      /* ссылка из истории: сама история остаётся в ленте */
-      if (s.el.getBoundingClientRect().bottom < window.innerHeight / 2 || s.node === from) keep = Math.max(keep, i + 1);
-    });
-    sheets.splice(keep).forEach(function (s) {
-      var next = s.el.nextSibling;
-      s.el.remove();
-      if (next) next.remove();
-    });
-    /* облака десятилетий, экраны которых убраны или стали обычными, забываются */
-    lastEra = sheets.length ? eraOf(sheets[sheets.length - 1].node) : 0;
-    eraGaps.splice(lastEra + 1).forEach(function (g) { if (g) g.classList.remove("reader__gap_era"); });
-    /* дальше — только более поздние по годам; прочитанное не повторяется */
-    var read = sheets.map(function (s) { return s.node; });
-    var all = chrono(stories);
-    var from = all.indexOf(node);
-    queue = all.filter(function (n, i) { return i > from && read.indexOf(n) < 0; });
-    addSheet(node);
-    more();
-    frame();
-    var top = sheets[sheets.length - 1].el.getBoundingClientRect().top + window.scrollY;
-    window.scrollTo({ top: top - window.innerHeight * 0.08, behavior: still.matches ? "auto" : "smooth" });
   }
 
-  /* закрыть: к экрану облака сразу за открытой историей */
+  /* учёт чтения: время идёт у истории, которая занимает середину экрана */
+  var READ_STEP = 0.5;
+  setInterval(function () {
+    if (document.hidden || jumping) return;
+    var H = window.innerHeight;
+    sheets.forEach(function (s) {
+      if (read.has(s.node.label)) return;
+      var r = s.el.getBoundingClientRect();
+      if (r.top > H / 2 || r.bottom < H / 2) return;
+      s.time += READ_STEP;
+      if (r.bottom < H) s.end = true;
+      if (s.end && s.time >= s.need) markRead(s.node);
+    });
+  }, READ_STEP * 1000);
+
+  /* Escape: к разрыву сразу за открытой историей */
   function closeReader() {
     var s = reading.sheet, g = s && s.el.nextSibling;
     if (!g) return;
     window.scrollTo({ top: g.getBoundingClientRect().top + window.scrollY, behavior: still.matches ? "auto" : "smooth" });
   }
 
-  /* следующая история подгружается, когда до конца ленты меньше двух экранов */
-  function more() {
-    var guard = 0;
-    while (queue.length && guard++ < 3 &&
-      document.documentElement.scrollHeight - window.scrollY - window.innerHeight < 2 * window.innerHeight) {
-      addSheet(queue[0]);
-    }
-  }
-
-  /* ---------- Кадр: положение плиток по прокрутке ----------
-     t — насколько окно истории сейчас занимает экран: 0 — облако, 1 — чтение. Окно въезжает снизу —
-     t растёт; его низ поднимается выше 60% экрана — t падает до нуля, когда окно ушло совсем. */
-
   function clamp01(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
-  function ease(t) { return t * t * (3 - 2 * t); }
   function lerp(a, b, t) { return a + (b - a) * t; }
 
-  var reading = { t: 0, sheet: null };
-  var arcOn = false;
-  /* сдвиг облака каждого десятилетия по вертикали и какое облако сейчас на экране */
-  var offsets = [], shownEra = 0;
+  /* ---------- Прокрутка ----------
+     Всё лежит в потоке и едет с настоящей прокруткой. Для звёзд считаются sy — прокрутка (при LAG > 0
+     она догоняла бы настоящую с опозданием; сейчас опоздание выключено), speed — её скорость, px/с,
+     и vel — скорость, сглаженная за VEL_EASE секунд: после остановки линии звёзд плавно укорачиваются. */
+  var LAG = 0, VEL_EASE = 0.14;
+  var sy = window.scrollY, lag = 0, speed = 0, vel = 0, lastTick = 0, ticking = false;
 
-  /* ---------- Дуга после первой истории ----------
-     После первой истории справа снизу выезжает стопка из пяти плиток (ARC_LABELS) и по мере прокрутки
-     раскладывается справа налево по пологой дуге (верхняя плитка стопки уходит дальше всех, влево) (в середине выше, к краям ниже); плитки не наклоняются
-     и в сторону не едут — ряд просто поднимается с прокруткой. Когда снизу показывается окно следующей
-     истории, её плитка горит, остальные гаснут; дальше ряд быстрее уходит вверх за край.
-     d — сколько прокручено от появления экрана дуги внизу, G — от его верха до окна следующей истории. */
-  var ARC_LABELS = ["Библия", "Имя «Яндекс»", "Народные сайты", "Директ: запуск", "ШАД"];
-  /* высота плиток в ряду (доля экрана, пределы px), промежуток, прогиб дуги (доля экрана) */
-  /* промежуток отрицательный: плитки лежат немного внахлёст, левая поверх правой */
-  var ARC_H = 0.3, ARC_MIN = 150, ARC_MAX = 300, ARC_GAP = -0.12, ARC_SAG = 0.08;
-  /* где стоит середина ряда, когда появляется окно следующей истории (доля экрана сверху) */
-  var ARC_AT = 0.45;
-  /* скорость ухода вверх после появления окна; к какой доле G стопка разложена; задержка между плитками */
-  var ARC_EXIT = 1.2, ARC_DEAL = 0.75, ARC_STAGGER = 0.12;
-  /* насколько гаснут остальные плитки */
-  var ARC_DIM = 0.85;
-
-  function arcState(W, H) {
-    if (!arcGap || !arcGap.isConnected || !arcGap.nextSibling) return null;
-    var top = arcGap.getBoundingClientRect().top;
-    var next = arcGap.nextSibling;
-    var G = next.getBoundingClientRect().top - top, d = H - top;
-    if (d <= 0) return null;
-    var row = ARC_LABELS.map(function (label) {
-      return items.filter(function (it) { return it.node && it.node.label === label; })[0];
-    }).filter(Boolean);
-    var ch = Math.max(ARC_MIN, Math.min(ARC_MAX, H * ARC_H)), sag = H * ARC_SAG;
-    var sum = row.reduce(function (a, it) { return a + it.ratio; }, 0) + ARC_GAP * (row.length - 1);
-    ch = Math.min(ch, (W - 2 * EDGE) / sum);
-    var gap = ARC_GAP * ch, total = sum * ch;
-    var rowY = d < G ? H + ch - (H * (1 - ARC_AT) + ch) * d / G : H * ARC_AT - ARC_EXIT * (d - G);
-    if (rowY < -ch - sag - 60) return null;
-    var litSheet = sheets.filter(function (s) { return s.el === next; })[0];
-    var deal = clamp01(d / (ARC_DEAL * G)), n = row.length;
-    var left = (W - total) / 2, pos = {};
-    row.forEach(function (it, i) {
-      var w = ch * it.ratio;
-      /* в стопке справа плитки чуть сдвинуты друг относительно друга; первой уходит верхняя — крайняя левая */
-      var stack = W - EDGE - w - i * 8;
-      var k = ease(clamp01((deal - i * ARC_STAGGER) / (1 - (n - 1) * ARC_STAGGER)));
-      pos[it.node.id] = { x: lerp(stack, left, k), w: w, i: i };
-      left += w + gap;
-    });
-    return {
-      rowY: rowY, ch: ch, sag: sag, pos: pos, lit: litSheet ? litSheet.node : null,
-      dim: clamp01((d - (G - 0.25 * H)) / (0.25 * H)),
-    };
+  function tick(now) {
+    ticking = false;
+    var target = window.scrollY;
+    var dt = lastTick ? Math.min(0.1, (now - lastTick) / 1000) : 1 / 60;
+    lastTick = now;
+    var prev = sy;
+    if (still.matches || LAG <= 0) sy = target;
+    else sy += (target - sy) * (1 - Math.exp(-dt / LAG));
+    if (Math.abs(target - sy) < 0.5) sy = target;
+    /* перемещение страницы в прыжке скоростью прокрутки не считается: у прыжка своя (jumpVel) */
+    speed = jumping ? 0 : (sy - prev) / dt;
+    vel += (speed - vel) * (1 - Math.exp(-dt / VEL_EASE));
+    lag = target - sy;
+    frame();
+    if (sy !== target || Math.abs(vel) > 8) schedule(); else { lastTick = 0; speed = 0; vel = 0; drawSky(); }
   }
 
-  /* артефакт на весь экран: наибольший размер, который помещается под шапкой */
-  /* Плитка перескакивает без перелёта (без задержки), если сменилось, где она стоит (облако, миниатюра,
-     дуга), или облако перешло в другой экран ленты — иначе с задержкой она пролетела бы через экран. */
-  function jump(it, mode, y, H) {
-    if (it.mode !== undefined && (it.mode !== mode || Math.abs(y - it.lastY) > 0.8 * H)) {
-      it.el.style.transition = "none";
-      clearTimeout(it.jumpTimer);
-      it.jumpTimer = setTimeout(function () { it.el.style.transition = ""; }, 80);
-    }
-    it.mode = mode;
-    it.lastY = y;
-  }
-
-  function sheetOf(el) {
-    return el ? sheets.filter(function (s) { return s.el === el; })[0] : null;
-  }
-
-  function fullRect(W, H, ratio) {
-    var aw = W - 2 * EDGE, ah = H - TOP - EDGE;
-    var w = Math.min(aw, ah * ratio), hh = w / ratio;
-    return { x: (W - w) / 2, y: TOP + (ah - hh) / 2, w: w };
-  }
-
-  function frame() {
-    var W = document.documentElement.clientWidth, H = window.innerHeight;
-    var best = null, bt = 0;
-    sheets.forEach(function (s) {
-      var r = s.el.getBoundingClientRect();
-      var enter = clamp01(1 - (r.top - 0.15 * H) / (0.85 * H));
-      var leave = clamp01((0.6 * H - r.bottom) / (0.6 * H));
-      var t = enter * (1 - leave);
-      if (t > bt) { bt = t; best = { s: s, r: r }; }
-    });
-    reading.t = bt;
-    reading.sheet = best && best.s;
-    document.body.classList.toggle("is-open", bt > 0.02);
-    /* окно истории, которое ещё въезжает снизу, — новее облака и лежит поверх плиток; в остальное время
-       плитки поверх окон: возвращаясь, они наезжают на белый нижний край дочитанной истории */
-    var entering = sheets.some(function (s) {
-      var r = s.el.getBoundingClientRect();
-      return r.top > 0 && r.top < H;
-    });
-    document.body.classList.toggle("is-tiles-front", !entering);
-    var t = ease(bt);
-    var sw = sheetWidth(W);
-    var side = (W - sw) / 2;
-    /* Облако лежит в каждом экране облака ленты, как обычное содержимое: появляется и уходит вместе
-       с прокруткой, уже на своих местах (меряем само место в ленте: 100vh и innerHeight бывают разными).
-       Облако экрана — десятилетия истории, которая идёт за ним. Для каждого десятилетия берётся его экран,
-       ближайший к своему месту. */
-    var bestPos = [], nearestAll = Infinity;
-    shownEra = 0;
-    [].forEach.call(reader.children, function (g) {
-      if (!g.classList.contains("reader__gap") || g === arcGap) return;
-      var ge = 0;
-      if (g !== firstGap) {
-        var sh = sheetOf(g.nextSibling) || sheetOf(g.previousSibling);
-        ge = sh ? eraOf(sh.node) : 0;
-      }
-      var pos = g.getBoundingClientRect().top + (g === firstGap ? 0 : 0.2 * H);
-      if (bestPos[ge] === undefined || Math.abs(pos) < Math.abs(bestPos[ge])) bestPos[ge] = pos;
-      if (Math.abs(pos) < nearestAll) { nearestAll = Math.abs(pos); shownEra = ge; }
-    });
-    for (var e = 0; e < ERAS; e++) {
-      offsets[e] = bestPos[e] === undefined ? 2 * H : Math.max(-1.3 * H, Math.min(1.3 * H, bestPos[e]));
-    }
-    var arc = arcState(W, H);
-    arcOn = !!arc;
-    items.forEach(function (it) {
-      var c = it.home;
-      if (!c) return;
-      var p = arc && it.node && arc.pos[it.node.id];
-      it.arc = null;
-      if (p) {
-        /* плитка в ряду по дуге */
-        var xc = p.x + p.w / 2, nx = (xc - W / 2) / (W / 2);
-        var yc = arc.rowY + arc.sag * nx * nx;
-        var lit = it.node === arc.lit;
-        it.arc = { x: p.x, y: yc - arc.ch / 2, w: p.w, h: arc.ch };
-        var sa = it.el.style;
-        sa.width = p.w.toFixed(1) + "px";
-        sa.setProperty("--x", it.arc.x.toFixed(1) + "px");
-        sa.setProperty("--y", it.arc.y.toFixed(1) + "px");
-        sa.setProperty("--persp", (p.w * 5).toFixed(0) + "px");
-        sa.opacity = lit ? "" : (1 - ARC_DIM * arc.dim).toFixed(3);
-        it.el.classList.toggle("is-current", lit && arc.dim > 0.5);
-        sa.zIndex = lit ? 99 : 60 - p.i;
-        jump(it, "arc", it.arc.y, H);
-        return;
-      }
-      var off = offsets[it.era];
-      var x = c.x, y = c.y + off, w = c.w, fade = 1;
-      var mine = !!best && it.node === best.s.node;
-      if (t > 0) {
-        var tx, ty, tw;
-        if (mine && best.s.full) {
-          /* артефакт: плитка вырастает на весь экран */
-          var fr = fullRect(W, H, it.ratio);
-          tw = fr.w; tx = fr.x; ty = fr.y;
-        } else if (best && best.s.video && it.node === best.s.node) {
-          /* история с видео: её плитка вырастает до ролика по центру экрана */
-          var vr = videoRect(W, H);
-          tw = vr.w;
-          tx = vr.x;
-          ty = vr.y + (vr.h - tw / it.ratio) / 2;
-          /* выросшая плитка гаснет, и на её месте проявляется ролик */
-          fade = 1 - clamp01((t - 0.8) / 0.17);
-        } else if (best && it.node === best.s.node && !narrow.matches) {
-          var thumb = true;
-          /* миниатюра выбранной: слева от окна, держится у верха экрана, пока окно на экране */
-          tw = Math.min(260, side - 2 * EDGE);
-          var th = tw / it.ratio;
-          tx = side - EDGE - tw;
-          ty = Math.max(EDGE, Math.min(best.r.top + 72, best.r.bottom - th - EDGE));
-        } else if (best.s !== sheets[0]) {
-          /* остальные просто остаются на своих местах в своём экране облака и уезжают с прокруткой */
-          tx = c.x; ty = y; tw = c.w;
-        } else {
-          /* только при появлении самой первой истории остальные разлетаются: в ту сторону, где ближе
-             край, и за него — и чуть уменьшаются, как будто удаляются */
-          var left = c.x + c.w / 2 < W / 2;
-          tw = c.w * FLY_SCALE;
-          tx = left ? -c.w - 60 - (W / 2 - c.x) * 0.3 : W + 60 + (c.x + c.w - W / 2) * 0.3;
-          ty = y + (y + c.h / 2 - H / 2) * 0.4;
-        }
-        if (thumb) {
-          /* миниатюра не перелетает из облака: плитка гаснет на своём месте и проявляется у окна */
-          if (t >= 0.5) { x = tx; y = ty; w = tw; }
-          fade = Math.abs(2 * t - 1);
-        } else {
-          x = lerp(c.x, tx, t); y = lerp(y, ty, t); w = lerp(c.w, tw, t);
-        }
-      }
-      /* пока облако поднимается на свой экран, плитки чуть крупнее — подходят из глубины к своему месту */
-      if (off > 0) {
-        var grow = 1 + (RISE_SCALE - 1) * clamp01(off / H) * (1 - t);
-        x -= w * (grow - 1) / 2;
-        w *= grow;
-      }
-      jump(it, thumb && t >= 0.5 ? "thumb" : "cloud", y, H);
-      var st = it.el.style;
-      st.width = w.toFixed(1) + "px";
-      st.setProperty("--x", x.toFixed(1) + "px");
-      st.setProperty("--y", y.toFixed(1) + "px");
-      st.setProperty("--persp", (w * 5).toFixed(0) + "px");
-      st.opacity = fade < 1 ? fade.toFixed(3) : "";
-      var current = mine && t > 0.5;
-      it.el.classList.toggle("is-current", current);
-      st.zIndex = current ? 99 : it.z;
-    });
-    if (bt > 0.02) hover(null);
-    showVideo(best && best.s.video && bt > 0.97 ? best.s : null, W, H);
-    document.body.style.setProperty("--sheet", sw + "px");
-    document.body.style.setProperty("--text", Math.min(TEXT, sw - 48) + "px");
-  }
-
-  /* ---------- Ролик ----------
-     Плитка истории с видео вырастает до ролика 16:9 по центру экрана; когда выросла совсем, поверх неё
-     появляется сам ролик (YouTube). Прокрутка дальше или назад — ролик убирается (и останавливается),
-     плитка сжимается обратно в облако. */
-  /* ролик — 66% наибольшего, что влезает в экран (по ширине и высоте), и не шире VIDEO_MAX */
-  var VIDEO_MAX = 845;
-  var VIDEO_SHARE = 0.66;
-  var videoBox = h("div", "reader__video");
-  document.body.appendChild(videoBox);
-  /* под роликом — описание истории из Notion (поле «О чём история»), белым по чёрному */
-  var caption = h("p", "reader__caption");
-  document.body.appendChild(caption);
-  var videoNow = null;
-
-  function videoRect(W, H) {
-    var w = Math.min(VIDEO_MAX, (W - 2 * EDGE) * VIDEO_SHARE, (H - 2 * EDGE) * 16 / 9 * VIDEO_SHARE), hh = w * 9 / 16;
-    return { x: (W - w) / 2, y: (H - hh) / 2, w: w, h: hh };
-  }
-
-  function showVideo(sheet, W, H) {
-    var id = sheet && sheet.video;
-    if (id) {
-      var r = videoRect(W, H);
-      videoBox.style.left = r.x + "px";
-      videoBox.style.top = r.y + "px";
-      videoBox.style.width = r.w + "px";
-      videoBox.style.height = r.h + "px";
-      /* описание — той же колонкой, что текст в историях: место и длина строки как в окне истории */
-      var column = Math.min(TEXT, sheetWidth(W) - 48);
-      caption.style.left = (W - column) / 2 + "px";
-      caption.style.top = (r.y + r.h + 24) + "px";
-      caption.style.width = Math.min(STORY_LINE, column) + "px";
-    }
-    if (id === videoNow) return;
-    videoNow = id;
-    videoBox.textContent = "";
-    videoBox.classList.toggle("is-shown", !!id);
-    caption.classList.toggle("is-shown", !!id);
-    if (!id) return;
-    caption.textContent = sheet.node.story.about || "";
-    var iframe = document.createElement("iframe");
-    iframe.src = "https://www.youtube-nocookie.com/embed/" + id + "?autoplay=1&rel=0&playsinline=1";
-    iframe.title = "Видео к истории";
-    iframe.allow = "autoplay; fullscreen; picture-in-picture";
-    iframe.allowFullscreen = true;
-    videoBox.appendChild(iframe);
-  }
-
-  var ticking = false;
-  window.addEventListener("scroll", function () {
+  function schedule() {
     if (ticking) return;
     ticking = true;
-    requestAnimationFrame(function () { ticking = false; more(); frame(); });
-  }, { passive: true });
+    requestAnimationFrame(tick);
+  }
 
-  /* ---------- Раскладка облака ---------- */
+  var reading = { t: 0, sheet: null };
 
-  var built = false, homeKey = "";
+  /* ---------- Окно истории «дышит» ----------
+     Въезжая снизу, окно чуть крупнее (ближе к зрителю) и встаёт в свой размер, пока поднимается.
+     Дочитанное (низ выше 60% экрана) чуть отодвигается назад — уменьшается, и сверху на него наезжает
+     чёрный туман. Только transform и прозрачность (narrative.css). */
+  var SHEET_NEAR = 1.04, SHEET_FAR = 0.94, SHEET_FOG = 0.7;
+
+  function breathe(s, real, H) {
+    if (still.matches) return;
+    var enter = clamp01((real.top - 0.25 * H) / (0.75 * H));
+    var leave = clamp01((0.6 * H - real.bottom) / (0.6 * H));
+    if (real.top > H || real.bottom < 0) { enter = 0; leave = 0; }
+    var k = leave > 0 ? 1 + (SHEET_FAR - 1) * leave : 1 + (SHEET_NEAR - 1) * enter;
+    var key = k.toFixed(4) + (leave > 0 ? "b" : "t") + fogK.toFixed(2);
+    if (s.breath === key) return;
+    s.breath = key;
+    var st = s.el.style;
+    st.setProperty("--k", k.toFixed(4));
+    /* въезжает — растёт от верхнего края, уходит — сжимается к нижнему */
+    st.setProperty("--oy", leave > 0 ? "100%" : "0%");
+    st.setProperty("--fog", (SHEET_FOG * leave * fogK).toFixed(3));
+  }
+
+  /* ---------- Уход к настоящему ----------
+     Стилизация нужна прошлому: чёрный космос, свечение, звёзды. Чем ближе к настоящему, тем дальше
+     рассказчик отходит в сторону. Тем три: до 2009 года — чёрный космос со звёздами и свечением;
+     2010-е — жёлтый фон, свечение окон гаснет, у линий на фоне своя графика (SKY); 2020-е — светло-серый фон и белое окно истории
+     (серый, а не белый, чтобы окно на нём не терялось). На жёлтом и сером шапка — в обычной светлой теме,
+     картинки объектов — без смешивания с фоном (класс is-light).
+     Тема — по десятилетию истории, которая сейчас на экране: пока разрыв перед историей поднимается
+     по экрану, оформление плавно переходит к её десятилетию (era: 0…2). Наверху страницы — всегда космос.
+     Цвета — THEME_BG, окно истории — narrative.css. */
+  var THEME_BG = [[0, 0, 0], [255, 204, 0], [226, 226, 223]];
+  var themeKey = "", fogK = 1;
+  var headerEl = document.querySelector(".header");
+  var logoEl = document.querySelector(".header .logo");
+  var menuEl = document.querySelector(".header .menu-services");
+
+  function eraOf(node) { return node.year <= 2009 ? 0 : node.year <= 2019 ? 1 : 2; }
+
+  function theme(H) {
+    var era = 0;
+    sheets.forEach(function (s) {
+      var before = s.el.previousSibling;
+      var top = (before && before !== mapEl ? before : s.el).getBoundingClientRect().top + lag;
+      if (top < 0.9 * H) era = lerp(era, eraOf(s.node), clamp01((0.9 * H - top) / (0.9 * H)));
+    });
+    /* в прыжке тема идёт от исходной к целевой, а не по месту страницы, которую переставили */
+    if (jumping) era = lerp(jumping.era0, jumping.era1, jumping.p * jumping.p * (3 - 2 * jumping.p));
+    skyEra = era;
+    var e1 = clamp01(era), e2 = clamp01(era - 1);
+    var key = e1.toFixed(3) + "," + e2.toFixed(3);
+    if (key === themeKey) return;
+    themeKey = key;
+    var bg = THEME_BG[0].map(function (c, i) {
+      return Math.round(lerp(lerp(c, THEME_BG[1][i], e1), THEME_BG[2][i], e2));
+    });
+    var color = "rgb(" + bg.join(",") + ")";
+    document.body.style.backgroundColor = document.documentElement.style.backgroundColor = color;
+    /* свечение окон, звёзды и чёрный туман гаснут к 2010-м; окно белеет к 2020-м */
+    document.body.style.setProperty("--glow", (1 - e1).toFixed(3));
+    document.body.style.setProperty("--light", e2.toFixed(3));
+    fogK = 1 - e1;
+    var light = e1 > 0.5;
+    document.body.classList.toggle("is-light", light);
+    if (headerEl) { headerEl.classList.toggle("header_theme_dark", !light); headerEl.classList.toggle("header_theme_black", light); }
+    if (logoEl) { logoEl.classList.toggle("logo_theme_white", !light); logoEl.classList.toggle("logo_theme_black", light); }
+    if (menuEl) { menuEl.classList.toggle("menu-services_theme_white", !light); menuEl.classList.toggle("menu-services_theme_black", light); }
+  }
+
+  /* ---------- Свой скроллбар ----------
+     Тонкая полоса справа у края, 60% высоты экрана, по середине. Показывает не устройство документа
+     а прогресс по историям: начало страницы — одна доля, каждая история вместе с разрывом после неё —
+     ещё по одной, какой бы длины история ни была.
+     Только показывает: нажатия и перетаскивание не ловит. Настоящая полоса браузера спрятана (narrative.css). */
+  var bar = h("div", "progress");
+  bar.setAttribute("aria-hidden", "true");
+  bar.appendChild(h("span", "progress__thumb"));
+  document.body.appendChild(bar);
+  var barKey = "";
+
+  function progress(H) {
+    if (!sheets.length) return;
+    var units = order.length + 1, mid = H / 2, p;
+    var tops = sheets.map(function (s) { return s.el.getBoundingClientRect().top; });
+    var cur = -1;
+    tops.forEach(function (top, i) { if (top <= mid) cur = i; });
+    if (cur < 0) {
+      /* начало страницы: до первой истории */
+      var first = tops[0] + window.scrollY;
+      p = clamp01(window.scrollY / Math.max(1, first - mid)) / units;
+    } else {
+      var gapEl = sheets[cur].el.nextSibling;
+      var end = cur + 1 < tops.length ? tops[cur + 1] : (gapEl || sheets[cur].el).getBoundingClientRect().bottom;
+      var frac = clamp01((mid - tops[cur]) / Math.max(1, end - tops[cur]));
+      p = (1 + order.indexOf(sheets[cur].node) + frac) / units;
+    }
+    /* конец страницы */
+    if (window.scrollY + H >= document.documentElement.scrollHeight - 2) p = 1;
+    var key = p.toFixed(4) + "/" + units;
+    if (key === barKey) return;
+    barKey = key;
+    bar.style.setProperty("--p", p.toFixed(4));
+    bar.style.setProperty("--share", (1 / units).toFixed(4));
+  }
+
+  /* ---------- Кадр ---------- */
+  var sheetKey = "";
+  function frame() {
+    var W = document.documentElement.clientWidth, H = window.innerHeight;
+    theme(H);
+    progress(H);
+    var best = null, bt = 0;
+    sheets.forEach(function (s) {
+      var real = s.el.getBoundingClientRect();
+      breathe(s, real, H);
+      var enter = clamp01(1 - (real.top - 0.15 * H) / (0.85 * H));
+      var leave = clamp01((0.6 * H - real.bottom) / (0.6 * H));
+      var t = enter * (1 - leave);
+      if (t > bt) { bt = t; best = s; }
+    });
+    reading.t = bt;
+    reading.sheet = best;
+    drawSky();
+    var sw = sheetWidth(W);
+    if (sheetKey !== String(sw)) {
+      sheetKey = String(sw);
+      document.body.style.setProperty("--sheet", sw + "px");
+      document.body.style.setProperty("--text", Math.min(TEXT, sw - 48) + "px");
+    }
+  }
+
+  window.addEventListener("scroll", schedule, { passive: true });
+
+  var homeKey = "";
   function layout() {
     fitTitle();
-    placeStars();
-    if (!built) {
-      grid.textContent = "";
-      items.forEach(function (it) { grid.appendChild(it.el); });
-      built = true;
-    }
     var W = document.documentElement.clientWidth, H = window.innerHeight;
-    /* облако считается заново только при новом размере окна */
     var key = W + "x" + H;
     if (key !== homeKey) {
       homeKey = key;
-      cloud(W, H).forEach(function (p) {
-        p.it.home = { x: p.r.x, y: p.r.y, w: p.r.w, h: p.r.h };
-        p.it.cx = p.r.x + p.r.w / 2;
-        p.it.cy = p.r.y + p.r.h / 2;
-        p.it.w = p.r.w;
-      });
+      buildSky(W, H);
     }
+    sizeHole();
     frame();
-    /* переезды плиток включаются после первой раскладки: при загрузке они не вылетают из угла */
-    if (!grid.classList.contains("is-ready")) {
-      requestAnimationFrame(function () { requestAnimationFrame(function () { grid.classList.add("is-ready"); }); });
-    }
   }
-
-  /* ---------- Наведение без зазоров, сдвиг, поворот, параллакс ----------
-     Наведённой считается ближайшая к курсору плитка (расстояние до её прямоугольника, внутри — ноль):
-     зоны наведения делят весь экран без промежутков, и курсор переходит из одной сразу в другую.
-     Нажатие в любом месте облака открывает наведённую плитку. */
-
-  var still = window.matchMedia("(prefers-reduced-motion: reduce)");
-  /* насколько экран плитки съезжает к курсору: доля расстояния от центра и предел, px */
-  var DRIFT = 0.08;
-  var DRIFT_MAX = 10;
-  /* поворот, как в v3: точка взгляда над центром наведённой плитки на высоте DEPTH средних ширин,
-     дальше TURN × 90° плитка не повернётся */
-  var DEPTH = 3;
-  var TURN = 0.8;
-
-  var hovered = null;
-
-  /* плитка под точкой — по тому, где она на экране сейчас; из нескольких — верхняя */
-  function hit(x, y) {
-    var top = null, tz = -Infinity;
-    items.forEach(function (it) {
-      if (!it.node || it.el.style.opacity === "0") return;
-      var r = it.el.querySelector(".tile__screen").getBoundingClientRect();
-      if (x < r.left - 4 || x > r.right + 4 || y < r.top - 4 || y > r.bottom + 4) return;
-      var z = +it.el.style.zIndex || 0;
-      if (z > tz) { tz = z; top = it; }
-    });
-    return top;
-  }
-
-  function nearest(x, y) {
-    var best = null, bd = Infinity;
-    items.forEach(function (it) {
-      var c = arcOn ? it.arc : it.home && it.era === shownEra
-        ? { x: it.home.x, y: it.home.y + offsets[it.era], w: it.home.w, h: it.home.h } : null;
-      if (!c) return;
-      var dx = Math.max(c.x - x, 0, x - (c.x + c.w)), dy = Math.max(c.y - y, 0, y - (c.y + c.h));
-      var d = dx * dx + dy * dy;
-      if (d < bd) { bd = d; best = it; }
-    });
-    return best;
-  }
-
-  function hover(it, x, y) {
-    if (hovered && hovered !== it) {
-      hovered.el.classList.remove("is-hover");
-      hovered.el.style.setProperty("--hx", "0px");
-      hovered.el.style.setProperty("--hy", "0px");
-    }
-    var changed = hovered !== it;
-    hovered = it;
-    if (it) {
-      it.el.classList.add("is-hover");
-      if (!still.matches) {
-        var c = it.arc || { x: it.home.x, y: it.home.y + offsets[it.era], w: it.home.w, h: it.home.h };
-        var lim = function (v) { return Math.max(-DRIFT_MAX, Math.min(DRIFT_MAX, v * DRIFT)); };
-        it.el.style.setProperty("--hx", lim(x - (c.x + c.w / 2)).toFixed(1) + "px");
-        it.el.style.setProperty("--hy", lim(y - (c.y + c.h / 2)).toFixed(1) + "px");
-      }
-    }
-    if (changed) {
-      turn(arcOn ? null : it);
-      grid.style.cursor = it && it.node ? "pointer" : "";
-    }
-  }
-
-  function turn(target) {
-    var on = target && !still.matches;
-    var depth = 0;
-    if (on) {
-      items.forEach(function (it) { depth += it.w || 0; });
-      depth = DEPTH * depth / items.length;
-    }
-    var deg = TURN * 180 / Math.PI;
-    items.forEach(function (it) {
-      var rx = 0, ry = 0;
-      /* плитка-вступление всегда стоит фронтально */
-      if (on && depth && it !== target && it.era === target.era) {
-        /* цель правее — плитка поворачивается вправо; цель ниже — наклоняется вниз */
-        ry = Math.atan((target.cx - it.cx) / depth) * deg;
-        rx = -Math.atan((target.cy - it.cy) / depth) * deg;
-      }
-      it.el.style.setProperty("--rx", rx.toFixed(2) + "deg");
-      it.el.style.setProperty("--ry", ry.toFixed(2) + "deg");
-    });
-  }
-
-  /* облако на экране: истории не открыты и облако стоит на своём месте */
-  function cloudShown() { return reading.t <= 0.02 && (arcOn || Math.abs(offsets[shownEra] || 0) < 0.25 * window.innerHeight); }
-
-  window.addEventListener("pointermove", function (event) {
-    if (!still.matches) {
-      grid.style.setProperty("--mx", ((event.clientX / window.innerWidth) * 2 - 1).toFixed(3));
-      grid.style.setProperty("--my", ((event.clientY / window.innerHeight) * 2 - 1).toFixed(3));
-    }
-    /* над окном истории или кнопкой — не облако */
-    var over = event.target.closest && event.target.closest(".reader__sheet, .reader__video, .reader__caption, .header, .narrative-crumbs");
-    /* любая плитка на экране нажимается */
-    var under = tileAt(event);
-    document.documentElement.style.cursor = under ? "pointer" : "";
-    if (!cloudShown() || over) { hover(null); return; }
-    hover(nearest(event.clientX, event.clientY), event.clientX, event.clientY);
-  }, { passive: true });
-  document.documentElement.addEventListener("pointerleave", function () { hover(null); });
-
-  /* Нажатия разбирает v4 сам (в фазе перехвата, до core): по плиткам и по облаку — открыть
-     наведённую историю; по окну истории — ничего. */
-  /* плитка под курсором; окно истории, которое въезжает поверх плиток, их закрывает */
-  function tileAt(event) {
-    var t = event.target;
-    if (!t.closest || t.closest(".reader__video, .reader__caption, .net-theatre, .header, .narrative-crumbs, .story-next")) return null;
-    if (t.closest(".reader__sheet") && !document.body.classList.contains("is-tiles-front")) return null;
-    return hit(event.clientX, event.clientY);
-  }
-
-  document.addEventListener("click", function (event) {
-    var tile = tileAt(event);
-    if (tile) {
-      event.stopPropagation();
-      event.preventDefault();
-      open(tile.node);
-      return;
-    }
-    if (event.target.closest(".reader__sheet, .reader__video, .reader__caption, .net-theatre, .header, .narrative-crumbs")) return;
-    event.stopPropagation();
-    event.preventDefault();
-    /* открыта история или ролик: нажатие на чёрное поле вокруг закрывает её (крестика нет) */
-    if (reading.t > 0.02) { closeReader(); return; }
-    /* облако ещё не на месте (первый экран, смена десятилетий): нажатия ничего не делают */
-    if (!cloudShown()) return;
-    var it = nearest(event.clientX, event.clientY);
-    if (it && it.node) open(it.node);
-  }, true);
 
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape" && !document.querySelector(".net-theatre")) closeReader();
@@ -930,39 +939,6 @@
     try { localStorage.setItem(GRID_KEY, columns.hidden ? "off" : "on"); } catch (e) {}
   });
 
-  /* «Первая реклама» в облаке: время от времени помехи, как на старом телевизоре — «снег» поверх кадра,
-     кадр дёргается вбок, по нему бежит светлая полоса (narrative.css). Только пока плитка видна
-     и ролик не открыт. */
-  (function () {
-    var ad = items.filter(function (it) { return it.node && it.node.story.video; })[0];
-    if (!ad) return;
-    var screenEl = ad.el.querySelector(".tile__screen");
-    var noise = screenEl.insertBefore(h("canvas", "tile__static"), screenEl.querySelector(".tile__label"));
-    noise.width = 160; noise.height = 90;
-    var nctx = noise.getContext("2d"), img = nctx.createImageData(160, 90);
-    var until = 0, next = performance.now() + 1500;
-    (function tick(now) {
-      requestAnimationFrame(tick);
-      var r = ad.el.getBoundingClientRect();
-      var shown = r.bottom > 0 && r.top < window.innerHeight && ad.el.style.opacity !== "0" &&
-        !document.querySelector(".reader__video.is-shown") && !still.matches;
-      if (!shown) { ad.el.classList.remove("is-glitch"); return; }
-      if (now > next) { until = now + 180 + Math.random() * 380; next = until + 2200 + Math.random() * 4200; }
-      var on = now < until;
-      ad.el.classList.toggle("is-glitch", on);
-      if (!on) return;
-      for (var i = 0; i < img.data.length; i += 4) {
-        var v = Math.random() * 255;
-        img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255;
-      }
-      nctx.putImageData(img, 0, 0);
-      screenEl.style.setProperty("--jx", ((Math.random() - 0.5) * 8).toFixed(1) + "px");
-      screenEl.style.setProperty("--bar", (Math.random() * 100).toFixed(0) + "%");
-    })(performance.now());
-  })();
-
-  /* лента (и первый экран) — до первой раскладки облака: иначе плитки в первом кадре встают на второй
-     экран без поправки на первый и потом съезжают вниз */
   startRibbon();
   core.start(layout);
   frame();

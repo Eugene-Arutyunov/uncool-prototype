@@ -1,90 +1,44 @@
-/* Прототип «Нарратив v1». Страница /narrativev1/. Копия /assets/tiles-v4/tiles.css, подключается после tiles.css.
-   Отличие от v4: пока идёт лента, летающие плитки догоняют прокрутку с задержкой ~0,9 с —
-   за движением можно проследить, даже когда колесо мыши прыгает рывками; текст и окна едут без задержки.
-   Классы те же, что у v4 (.tiles_v4), — тело страницы несёт оба класса. */
+/* Прототип «Нарратив v1». Страница /narrativev1/. Подключается после tiles.css.
+   Всё лежит в потоке страницы: начало, карта историй, окна историй и разрывы между ними;
+   летающего слоя плиток нет. Тело страницы несёт классы .tiles_v4 и .narrative_v1. */
 
-/* Плитки лежат в фиксированном слое на весь экран, лента историй прокручивается над ним.
-   overflow: clip — у слоя не бывает прокрутки, даже когда плитки разлетелись за его края */
-.tiles_v4 .tiles-grid {
-  display: block;
-  position: fixed;
-  inset: 0;
-  z-index: 2;
-  height: auto;
-  padding: 0;
-  overflow: clip;
-  --mx: 0;
-  --my: 0;
-}
-
-/* Плитки поверх окон историй, кроме момента, когда окно въезжает снизу (класс ставит narrative.js).
-   Нажатия плитки не ловят: их разбирает скрипт по координатам, а текст под ними остаётся доступен. */
-.tiles_v4.is-tiles-front .tiles-grid { z-index: 4; }
-.narrative_v1 .tiles-grid { pointer-events: none; }
-
+/* слой плиток и панель из общего кода здесь не показываются */
+.narrative_v1 .tiles-grid,
 .tiles_v4 .story-panel { display: none; }
-.tiles_v4.has-panel .tiles-grid { margin-left: 0; }
-
-.tiles_v4 .tile {
-  position: absolute;
-  top: 0;
-  left: 0;
-  transform: translate3d(var(--x, 0), var(--y, 0), 0);
-}
-
-.tiles_v4 .tiles-grid.is-ready .tile {
-  transition:
-    transform .8s cubic-bezier(.16, 1, .3, 1),
-    width .8s cubic-bezier(.16, 1, .3, 1);
-}
-
-/* пока идёт лента, плитки догоняют прокрутку с задержкой ~0,9 с: за ними можно проследить */
-.tiles_v4.is-reading .tiles-grid.is-ready .tile {
-  transition:
-    transform .9s cubic-bezier(.16, 1, .3, 1),
-    width .9s cubic-bezier(.16, 1, .3, 1);
-}
-
-/* Слои: 0 — ближний, 4 — дальний; ближний лежит сверху. Яркость у всех одна.
-   --par — на сколько пикселей слой сдвигается за курсором, когда тот у края окна. */
-.tiles_v4 .tile[data-layer="0"] { z-index: 5; --par: 16; }
-.tiles_v4 .tile[data-layer="1"] { z-index: 4; --par: 12; }
-.tiles_v4 .tile[data-layer="2"] { z-index: 3; --par: 8; }
-.tiles_v4 .tile[data-layer="3"] { z-index: 2; --par: 5; }
-.tiles_v4 .tile[data-layer="4"] { z-index: 1; --par: 3; }
-/* миниатюра читаемой истории — поверх всех */
-.tiles_v4 .tile.is-current { z-index: 6; }
-
-/* Сдвигается и поворачивается «экран» внутри плитки. Поворот к наведённой плитке — как в v3:
-   перспектива у каждой плитки своя, от её ширины, чтобы плитки разного размера поворачивались одинаково. */
-.tiles_v4 .tile__screen {
-  transform:
-    perspective(var(--persp, 800px))
-    translate3d(
-      calc(var(--mx) * var(--par, 0) * -1px + var(--hx, 0px)),
-      calc(var(--my) * var(--par, 0) * -1px + var(--hy, 0px)),
-      0)
-    rotateX(var(--rx, 0deg))
-    rotateY(var(--ry, 0deg));
-  transition: transform .5s cubic-bezier(.16, 1, .3, 1);
-}
-
-/* Наведение ничего не гасит (подсветку связей из core здесь не показываем) */
-.tiles_v4 .tiles-grid .tile,
-.tiles_v4 .tiles-grid.is-dim .tile,
-.tiles_v4 .tiles-grid.is-dim .tile.is-on {
-  opacity: 1;
-  filter: none;
-}
-
-/* подпись — у наведённой плитки (ближайшей к курсору), а не только под самим курсором */
-.tiles_v4 .tile .tile__label,
-.tiles_v4 .tile.is-focus .tile__label { opacity: 0; }
-.tiles_v4 .tile.is-hover .tile__label { opacity: 1; }
 
 /* ---------- Лента историй ---------- */
 
-/* страница прокручивается, только пока идёт лента; полосы прокрутки не видно */
+/* Свой скроллбар: полоса справа у края, 60% высоты экрана, по середине. --p — прогресс 0…1,
+   --share — доля одной истории в проекте (длина бегунка); ставит narrative.js (progress).
+   На светлых темах — тёмный. */
+.progress {
+  position: fixed;
+  top: 20vh;
+  right: 12px;
+  z-index: 21;
+  width: 3px;
+  height: 60vh;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, .18);
+  pointer-events: none;
+  --thumb: max(24px, calc(60vh * var(--share, .03)));
+}
+
+.progress__thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: var(--thumb);
+  border-radius: inherit;
+  background: #fff;
+  transform: translateY(calc((60vh - var(--thumb)) * var(--p, 0)));
+}
+
+.is-light .progress { background: rgba(0, 0, 0, .15); }
+.is-light .progress__thumb { background: #1a1a1a; }
+
+/* страница прокручивается нативно; настоящей полосы прокрутки не видно — вместо неё .progress */
 .tiles_v4.is-reading { overflow: visible; height: auto; }
 html:has(.tiles_v4) { scrollbar-width: none; }
 html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
@@ -92,14 +46,415 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
 .reader {
   position: relative;
   z-index: 3;
+  /* свечение картинок у края не растягивает страницу вширь */
+  overflow-x: clip;
   pointer-events: none;
 }
 
-/* экран облака: пустой, сквозь него видно плитки */
-.reader__gap { height: 140vh; }
-.reader__gap_first { height: 100vh; }
-/* после первой истории плитки проезжают дугой — экран длиннее, чтобы ряд успел проехать */
-.reader__gap_arc { height: 170vh; }
+/* ---------- Карта историй ----------
+   Большая (.map) — навигация на первом экране, маленькая (.map_mini) — в начале каждого разрыва.
+   Слева 80% — сетка квадратных ячеек по 6 в строке, справа 20% — ячейка случайного прыжка, внизу
+   во всю ширину — строка состояния. Ячейки прозрачные, тонкий полупрозрачный контур (--line).
+   --c — цвет истории: им закрашена прочитанная ячейка (класс is-read ставит narrative.js). */
+/* большая карта — шириной с заголовок (ширину ставит narrative.js), по центру, с полями по бокам */
+.reader__nav {
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 0 0 4rem;
+}
+
+.map {
+  --line: rgba(255, 255, 255, .28);
+  display: grid;
+  grid-template-columns: 8fr 2fr;
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
+  color: #fff;
+  pointer-events: auto;
+}
+
+.map__grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+}
+
+/* наведение включается сразу, плавно только возврат */
+.map__cell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  aspect-ratio: 1;
+  margin: 0;
+  padding: 10%;
+  border: 0;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: background-color .4s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Большая карта: сетка во всю ширину карты, под ней подвал — ячейка случайного прыжка и строка состояния.
+   Подвал прилипает к низу экрана, пока сетка не прокручена до конца (он виден уже на первом экране),
+   а потом уезжает вверх вместе с ней. Фон у него сплошной, чтобы сетка под ним не просвечивала. */
+.map:not(.map_mini) { display: block; }
+
+.map__foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  background: #000;
+  box-shadow: 0 -1px 0 var(--line);
+}
+
+.map__foot .map__jump {
+  display: block;
+  width: 100%;
+  height: 4.2rem;
+}
+
+/* В большой карте ячейка вдвое ниже своей ширины, а картинка считается от ширины ячейки (поля 6%):
+   она выходит за верхний и нижний края, и картинки соседних строк накладываются друг на друга */
+.map:not(.map_mini) .map__cell {
+  aspect-ratio: 1 / .5;
+  padding: 6%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+}
+
+.map:not(.map_mini) .map__pic { flex: none; }
+
+.map__cell_empty { cursor: default; }
+/* прочитанная история в большой карте — маленькая белая галочка в правом нижнем углу ячейки */
+.map:not(.map_mini) .map__cell.is-read::after {
+  content: "";
+  position: absolute;
+  right: .35rem;
+  bottom: .35rem;
+  width: .18rem;
+  height: .36rem;
+  border: solid #fff;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+
+.map__cell:not(.map__cell_empty):hover,
+.map__cell:focus-visible {
+  background-color: rgba(255, 255, 255, .16);
+  transition-duration: 0s;
+  outline: none;
+}
+
+/* картинка: «экран» вписан в ячейку, чёрное поле со свечением выходит за его края и за края ячейки */
+/* Картинки следят за курсором: поворот --rx/--ry и сдвиг --hx/--hy ставит narrative.js (look), пока курсор
+   над картой (.is-look); за курсором картинка идёт почти сразу, обратно возвращается плавно.
+   Картинка под курсором за ним не ездит, только увеличивается (свойство scale): сразу при наведении,
+   плавно при уходе курсора. */
+.map__pic {
+  position: relative;
+  display: block;
+  mix-blend-mode: screen;
+  pointer-events: none;
+  transform:
+    perspective(var(--persp, 800px))
+    rotateX(var(--rx, 0deg))
+    rotateY(var(--ry, 0deg));
+  transition: transform 1s cubic-bezier(.16, 1, .3, 1), scale .6s cubic-bezier(.16, 1, .3, 1);
+}
+
+.map.is-look .map__pic { transition: transform .12s linear, scale .6s cubic-bezier(.16, 1, .3, 1); }
+
+.map .map__cell:hover .map__pic {
+  z-index: 1;
+  scale: 1.25;
+  transition: transform .12s linear, scale 0s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map__pic { transition: none; }
+}
+
+.map__image {
+  position: absolute;
+  display: block;
+  max-width: none;
+}
+
+.map__name { font-size: .5rem; line-height: 1.2; }
+
+/* ячейка случайного прыжка: тоннель на холсте, подпись по его центру в одну строку */
+.map__jump {
+  position: relative;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.map__hole {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.map__jump-text {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  font: 500 .8rem/1.15 "YS Display", "YS Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  text-align: center;
+  transform: translateY(-50%);
+}
+
+
+
+/* строка состояния: всё в одну строку, лишнее обрезается */
+.map__status {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: .9rem;
+  box-sizing: border-box;
+  height: 1.75rem;
+  padding: 0 .75rem;
+  border-right: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  font: .6rem/1.2 "YS Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  letter-spacing: .01em;
+}
+
+/* текст — по середине строки; «сбросить прочитанное» висит справа и середину не сдвигает */
+.map__status { position: relative; }
+
+.map__status-text {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  gap: .9rem;
+  /* место под «сбросить прочитанное» справа и столько же слева, чтобы середина не уехала */
+  padding: 0 6.5rem;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.map__status-text b { flex: none; font-weight: 500; }
+.map__status-text span { flex: none; opacity: .65; }
+.map__status-text span:last-child { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+
+.map__reset {
+  position: absolute;
+  top: 50%;
+  right: .75rem;
+  transform: translateY(-50%);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: rgba(255, 255, 255, .35);
+  text-underline-offset: .25em;
+  opacity: .65;
+  cursor: pointer;
+  transition: opacity .4s ease;
+}
+
+.map__reset:hover { opacity: 1; transition-duration: 0s; }
+.map__reset[hidden] { display: none; }
+
+/* Маленькая карта: те же ячейки без картинок; прочитанные закрашены цветом истории целиком, история,
+   после которой стоит разрыв, обведена. Сетка шириной 6,4rem, ячейка прыжка — квадрат во всю её высоту
+   (шесть ячеек), отсюда равные доли. Тоннель — кольца градиентом. В строке состояния — название
+   истории под курсором или подпись прыжка. */
+.map_mini {
+  flex: none;
+  width: 12.8rem;
+  grid-template-columns: 1fr 1fr;
+}
+
+.map_mini .map__cell { padding: 0; }
+.map_mini .map__cell.is-read { background-color: var(--c); }
+.map_mini .map__cell.is-read:hover { background-color: color-mix(in srgb, var(--c), #fff 35%); }
+.map_mini .map__cell.is-here { box-shadow: inset 0 0 0 1px #fff; }
+
+.map_mini .map__jump {
+  background: repeating-radial-gradient(circle at 50% 50%, transparent 0 .125rem, var(--line) .125rem .175rem);
+  transition: background-color .4s ease;
+}
+
+.map_mini .map__jump:hover {
+  background-color: rgba(255, 255, 255, .25);
+  transition-duration: 0s;
+}
+
+.map_mini .map__status {
+  height: 1.1rem;
+  padding: 0 .35rem;
+  font-size: .5rem;
+}
+
+.map_mini .map__status-text { padding: 0; }
+
+.is-light .map { --line: rgba(0, 0, 0, .3); color: #1a1a1a; }
+.is-light .map_mini .map__cell.is-here { box-shadow: inset 0 0 0 1px #1a1a1a; }
+.is-light .map_mini .map__cell:not(.is-read):hover,
+.is-light .map_mini .map__jump:hover { background-color: rgba(0, 0, 0, .2); }
+
+@media (max-width: 760px) {
+  .reader__nav { padding: 0 0 3rem; }
+  .map__status-text span:not(:first-of-type) { display: none; }
+}
+
+/* ---------- Разрыв между историями ----------
+   Ровно один экран: сверху маленькая карта, под ней, по центру оставшегося места, — объекты прочитанной
+   истории. Разрыв без объектов — только карта. */
+.reader__gap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  height: 100vh;
+  min-height: 25rem;
+  padding: 2rem 1rem 1.5rem;
+}
+
+.reader__gap_empty {
+  height: auto;
+  min-height: 0;
+  padding: 3.5rem 1rem;
+}
+
+/* Композиции. --h и --w — наибольшие высота и ширина «экрана» объекта; сам он сохраняет пропорции
+   картинки (--ratio ставит narrative.js). Объекты стоят в ряд, середины на одной линии; подписи висят
+   под картинками и в раскладке не участвуют — под них оставлено место снизу. */
+.scene {
+  flex: 1;
+  box-sizing: border-box;
+  width: 100%;
+  padding-bottom: 3rem;
+}
+
+.scene_row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3rem;
+}
+
+.scene_1 .obj { --h: 46vh; --w: 60vw; }
+.scene_2 .obj { --h: 34vh; --w: 34vw; }
+.scene_3 .obj { --h: 24vh; --w: 20vw; }
+.scene_3 .obj_big { --h: 38vh; --w: 32vw; }
+.scene_4 .obj { --h: 24vh; --w: 17vw; }
+.scene_5 { gap: 2rem; }
+.scene_5 .obj { --h: 20vh; --w: 13vw; }
+.scene_5 .obj_big { --h: 30vh; --w: 22vw; }
+
+/* люди — ровная сетка по шесть в строке; --k — небольшая разница размеров */
+.scene_people {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  align-content: center;
+  align-items: center;
+  justify-items: center;
+  gap: 3.25rem 1rem;
+  max-width: 44rem;
+}
+
+.scene_people .obj {
+  --h: 15vh;
+  --w: 11vw;
+  width: calc(min(var(--h), var(--w)) * var(--k, 1));
+}
+
+/* Объект разрыва (событие, человек, технология, логотип): картинка и подпись под ней */
+.obj {
+  position: relative;
+  flex: none;
+  width: min(calc(var(--h) * var(--ratio, 1)), var(--w));
+  margin: 0;
+}
+
+.obj__screen {
+  position: relative;
+  display: block;
+  aspect-ratio: var(--ratio, 1);
+  mix-blend-mode: screen;
+}
+
+.obj__image {
+  position: absolute;
+  display: block;
+  max-width: none;
+}
+
+/* эволюция логотипа — холст (прозрачный, красное и белое, лёгкое свечение) */
+.obj__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 0 5px rgba(255, 255, 255, .35)) drop-shadow(0 0 16px rgba(255, 80, 60, .25));
+}
+
+/* подпись — белым, без подложки: дата или имя полужирным, ниже текст; у узких объектов шире картинки */
+.obj__caption {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: max(100%, 6.5rem);
+  margin-top: .45rem;
+  color: #fff;
+  font: .55rem/.75rem "YS Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  letter-spacing: .01em;
+  text-align: center;
+  text-wrap: balance;
+  transform: translateX(-50%);
+}
+
+.obj__caption b { display: block; font-weight: 500; }
+.obj__caption span { opacity: .7; }
+
+/* Светлая страница (жёлтая в 2010-х и серая в 2020-х, класс is-light ставит narrative.js): смешивание
+   screen стёрло бы картинки, поэтому они обычные, а чёрное поле обрезано по краю «экрана»; подписи тёмные */
+.is-light .obj__screen {
+  overflow: hidden;
+  border-radius: 6px;
+  mix-blend-mode: normal;
+}
+
+.is-light .obj_person .obj__screen { border-radius: 50%; }
+.is-light .obj__caption { color: #3a3a38; }
+
+@media (max-width: 760px) {
+  .reader__gap { height: auto; min-height: 100vh; }
+  .scene_row { flex-wrap: wrap; gap: 3.5rem 1.5rem; }
+  .scene_row .obj { --w: 38vw; }
+  .scene_row .obj_big { --w: 70vw; }
+  .scene_people { grid-template-columns: repeat(3, 1fr); }
+  .scene_people .obj { --w: 22vw; }
+}
 
 /* Вступление: без окна, белый текст на чёрном; колонка и кегли — как в историях (story.css) */
 .reader__sheet.reader__sheet_intro {
@@ -132,66 +487,6 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
   opacity: .85;
 }
 
-/* место в ленте под историю с видео: окна нет, плитка вырастает в ролик; высота — чтобы ролик
-   постоял на экране, пока его листают */
-.reader__sheet.reader__sheet_video {
-  min-height: 0;
-  height: 180vh;
-  background: none;
-  box-shadow: none;
-  pointer-events: none;
-}
-
-/* ролик поверх выросшей плитки; положение и размер ставит tiles.js */
-.reader__video {
-  position: fixed;
-  z-index: 5;
-  border-radius: 6px;
-  overflow: hidden;
-  background: #000;
-  /* свечение по краям — как у окна истории и плиток: три слоя размытия */
-  box-shadow:
-    0 0 2px rgba(255, 255, 255, .6),
-    0 0 8px rgba(255, 255, 255, .4),
-    0 0 26px rgba(255, 255, 255, .3);
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity .3s ease, visibility 0s .3s;
-}
-
-.reader__video.is-shown {
-  opacity: 1;
-  visibility: visible;
-  transition: opacity .3s ease;
-}
-
-/* описание под роликом: стили текста — как в историях (story.css), только белым по чёрному */
-.reader__caption {
-  position: fixed;
-  z-index: 5;
-  box-sizing: border-box;
-  margin: 0;
-  color: rgba(255, 255, 255, .85);
-  font: 16px/23px "YS Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
-  letter-spacing: .01em;
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity .3s ease, visibility 0s .3s;
-}
-
-.reader__caption.is-shown {
-  opacity: 1;
-  visibility: visible;
-  transition: opacity .3s ease;
-}
-
-.reader__video iframe {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border: 0;
-}
-
 /* Окно истории: шире колонки текста, по бокам поля под будущие элементы.
    Цвет и свечение — как у панели в v1–v3. */
 .reader__sheet {
@@ -200,14 +495,32 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
   min-height: 100vh;
   margin: 0 auto;
   border-radius: 6px;
-  background: #f1f0ec;
+  /* к настоящему (narrative.js, theme): свечение гаснет (--glow 1 → 0), окно белеет (--light 0 → 1) */
+  background: color-mix(in srgb, #f1f0ec, #fff calc(var(--light, 0) * 100%));
   color: #3a3a38;
   box-shadow:
-    0 0 2px rgba(241, 240, 236, .7),
-    0 0 7px rgba(241, 240, 236, .55),
-    0 0 22px rgba(241, 240, 236, .45);
+    0 0 2px rgba(241, 240, 236, calc(.7 * var(--glow, 1))),
+    0 0 7px rgba(241, 240, 236, calc(.55 * var(--glow, 1))),
+    0 0 22px rgba(241, 240, 236, calc(.45 * var(--glow, 1)));
   pointer-events: auto;
+  /* окно «дышит»: масштаб --k, край --oy и туман --fog ставит narrative.js (breathe) */
+  position: relative;
+  transform: scale(var(--k, 1));
+  transform-origin: 50% var(--oy, 0%);
 }
+
+/* чёрный туман, который наезжает сверху на дочитанное окно */
+.reader__sheet::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(#000, rgba(0, 0, 0, .35));
+  opacity: var(--fog, 0);
+  pointer-events: none;
+}
+
+
 
 /* колонка текста по центру окна; правило снаружи сильнее :host в story.css */
 .reader__sheet .story-panel__text {
@@ -242,29 +555,37 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
 }
 
 /* ---------- Начало страницы ----------
-   .intro — обычный блок в потоке перед лентой: текст и под заголовком звёздное небо высотой в экран
-   (высоту блока и места звёзд ставит narrative.js); всё просто прокручивается.
-   Лежит под облаком (слои по порядку: .intro 0, плитки 2, лента 3,
-   плитки поверх дочитанной истории 4, ролик 5, шапка 20; отрицательных нет — иначе нажатия ловит body). */
+   .intro — обычный блок в потоке перед лентой: заголовок и абзац той же ширины; высота — по содержимому,
+   сразу за ним карта историй. Слои по порядку: небо и .intro 0, лента 3, шапка 20, скроллбар 21,
+   прыжок 30; отрицательных нет — иначе нажатия ловит body. */
 .intro {
   position: relative;
   z-index: 0;
-  min-height: 100vh;
   pointer-events: none;
 }
 
+/* сверху — место под шапку и «‹ О компании», снизу — небольшой отступ до карты историй */
 .intro__hero {
   display: flex;
-  align-items: center;
   justify-content: center;
-  height: 100vh;
+  padding: 200px 0 40px;
   color: #fff;
   text-align: center;
 }
 
+/* звёздное небо: холст во весь экран под всей страницей, рисует narrative.js */
+.sky {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 /* Первый экран: заголовок — на 10 колонок сетки по центру, кегль подбирает narrative.js (fitTitle),
    одна строка. Свечение — как у заголовка вступления v2 (intro.css), радиусы в em от кегля.
-   Абзац — как был (16/23, 85%), по центру, центральная выключка. */
+   Абзац — 16/23, 85%, той же ширины, что заголовок (ширину ставит narrative.js), центральная выключка. */
 .reader__hero-box {
   display: flex;
   flex-direction: column;
@@ -283,23 +604,10 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
 }
 
 .reader__hero-text {
-  max-width: 520px;
   margin: 44px 0 0;
   font: 16px/23px "YS Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
   letter-spacing: .01em;
   opacity: .85;
-}
-
-/* Звёзды: мелкие квадратики со свечением своего цвета, слегка мерцают */
-.star {
-  position: absolute;
-  box-shadow: 0 0 6px currentColor;
-  animation: star-blink var(--blink, 3s) ease-in-out var(--delay, 0s) infinite alternate;
-}
-
-@keyframes star-blink {
-  from { filter: brightness(1); }
-  to { filter: brightness(.45); }
 }
 
 /* ---------- Интерфейс yandex.ru/company в тёмной теме ----------
@@ -329,50 +637,6 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
   z-index: 20;
   top: 152px;
   left: calc(max(0px, (100vw - var(--section-max-width, 1368px)) / 2) + var(--layout-padding-horizontal, 36px));
-}
-
-/* ---------- Анимированные плитки облака ----------
-   Эволюция логотипа — холст вместо картинки (прозрачный, красное и белое, лёгкое свечение).
-   «Первая реклама» — помехи старого телевизора: «снег» поверх кадра, кадр дёргается вбок, бежит
-   светлая полоса; включает narrative.js на доли секунды раз в несколько секунд. */
-.tile__canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  filter: drop-shadow(0 0 5px rgba(255, 255, 255, .35)) drop-shadow(0 0 16px rgba(255, 80, 60, .25));
-}
-
-.tile__static {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border-radius: inherit;
-  opacity: 0;
-  mix-blend-mode: screen;
-  image-rendering: pixelated;
-  pointer-events: none;
-}
-
-.tile.is-glitch .tile__static { opacity: .45; }
-.tile.is-glitch .tile__image { transform: translateX(var(--jx, 0)) skewX(1.5deg); filter: contrast(1.4) saturate(.6); }
-
-.tile.is-glitch .tile__screen::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: var(--bar, 40%);
-  height: 12%;
-  background: linear-gradient(rgba(255, 255, 255, 0), rgba(255, 255, 255, .35), rgba(255, 255, 255, 0));
-  pointer-events: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .star { animation: none; }
-  .tiles_v4 .tiles-grid.is-ready .tile,
-  .tiles_v4 .tile__screen { transition: none; }
 }
 
 /* В конце первой истории: две картинки одного размера в две колонки, под каждой — вопрос-ссылка
