@@ -40,6 +40,17 @@ const toPlain = (t) => {
 };
 Object.keys(net.tiles).forEach((key) => { net.tiles[key] = toPlain(net.tiles[key]); });
 
+/* Картинки, заменённые по просьбе: ключ плитки → файл. narodnye-sayty — narod.ru на экране старого
+   компьютера (со свечением, как было); остальные — из plain/ (без свечения). */
+const swap = (file, glow) => glow
+  ? { src: "/assets/tiles/" + file + ".jpg", w: sizes[file][0], h: sizes[file][1] }
+  : { src: "/assets/narrative-v1/plain/" + file + ".jpg", w: plain[file][0], h: plain[file][1], plain: true };
+Object.assign(net.tiles, {
+  "story:Народные сайты": swap("narodnye-sayty", true),
+  "event:Такси купило Foodfox": swap("foodfox-bag"),
+  "tech:Такси": swap("taksi-dark"),
+});
+
 const bare = (ref) => ref.replace(/\?$/, "");
 const portrait = (name) => {
   const file = persons[name];
@@ -81,6 +92,11 @@ chrono.forEach((story) => {
   }
   (add[story.short] || []).forEach((what) => list.push({ kind: what }));
   if (list.length) gaps[story.short] = list;
+});
+
+/* «Собственное железо» в разрыве после «Станции» (жёлтая страница 2010-х) — плоская иллюстрация */
+(gaps["Станция"] || []).forEach((o, i, list) => {
+  if (o.kind === "tech" && o.title === "Собственное железо") list[i] = { ...o, ...swap("t-zhelezo-flat") };
 });
 
 net.gaps = gaps;
