@@ -30,6 +30,16 @@ const { max, add, links, people, nocrop } = JSON.parse(fs.readFileSync(path.join
 const net = JSON.parse(v4.tilesJson.replace(/\\u003c/g, "<"));
 delete net.intro;
 
+/* Картинки не на чёрном фоне — без свечения и скруглений: вместо картинки со свечением (поле 15% и
+   скруглённый «экран») — сама картинка из narrative-v1/plain/ (размеры — plain.json), с пометкой plain. */
+const plain = JSON.parse(fs.readFileSync(path.join(__dirname, "plain.json"), "utf8"));
+const toPlain = (t) => {
+  const slug = t && t.src && t.src.split("/").pop().replace(/\.jpg$/, "");
+  const size = slug && plain[slug];
+  return size ? { ...t, src: "/assets/narrative-v1/plain/" + slug + ".jpg", w: size[0], h: size[1], plain: true } : t;
+};
+Object.keys(net.tiles).forEach((key) => { net.tiles[key] = toPlain(net.tiles[key]); });
+
 const bare = (ref) => ref.replace(/\?$/, "");
 const portrait = (name) => {
   const file = persons[name];
