@@ -180,6 +180,8 @@
     "Толока — народное обучение ИИ": { sprite: "toloka", w: 426, h: 422 },
     /* Спамооборона: знак выдавлен в объём, тёмно-серый металл */
     "Спамооборона": { sprite: "spamooborona", w: 404, h: 412 },
+    /* Кинопоиск: бобина плёнки со сквозными отверстиями */
+    "Кинопоиск": { sprite: "kinopoisk", w: 390, h: 390 },
   };
   var MODEL_FRAMES = 13, MODEL_DIR = "/assets/narrative-v1/models/";
   var models = [], modelsQueued = false;
@@ -205,6 +207,7 @@
       return { el: el, k: c[4] };
     });
     /* облака с отрицательным k — за книгой, с положительным — перед ней */
+    layer("model__glow", m.sprite, m.box);
     var sprite = layer("model__sprite", m.sprite, m.box);
     if (m.shine) {
       var shine = layer("model__shine", null, m.box);

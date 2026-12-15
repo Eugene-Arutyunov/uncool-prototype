@@ -30,15 +30,15 @@ const { max, add, links, people, nocrop } = JSON.parse(fs.readFileSync(path.join
 const net = JSON.parse(v4.tilesJson.replace(/\\u003c/g, "<"));
 delete net.intro;
 
-/* Картинки не на чёрном фоне — без свечения и скруглений: вместо картинки со свечением (поле 15% и
-   скруглённый «экран») — сама картинка из narrative-v1/plain/ (размеры — plain.json), с пометкой plain. */
+/* На светлых страницах (разрывы после историй с 2010 года: жёлтая 2010-х и серая 2020-х) картинки без
+   свечения и скруглений: вместо картинки со свечением (поле 15% и скруглённый «экран») — сама картинка
+   из narrative-v1/plain/ (размеры — plain.json), с пометкой plain. На чёрной странице и в карте — со свечением. */
 const plain = JSON.parse(fs.readFileSync(path.join(__dirname, "plain.json"), "utf8"));
 const toPlain = (t) => {
   const slug = t && t.src && t.src.split("/").pop().replace(/\.jpg$/, "");
   const size = slug && plain[slug];
   return size ? { ...t, src: "/assets/narrative-v1/plain/" + slug + ".jpg", w: size[0], h: size[1], plain: true } : t;
 };
-Object.keys(net.tiles).forEach((key) => { net.tiles[key] = toPlain(net.tiles[key]); });
 
 /* Картинки, заменённые по просьбе: ключ плитки → файл. narodnye-sayty — narod.ru на экране старого
    компьютера (со свечением, как было); остальные — из plain/ (без свечения). */
@@ -97,6 +97,10 @@ chrono.forEach((story) => {
 /* «Собственное железо» в разрыве после «Станции» (жёлтая страница 2010-х) — плоская иллюстрация */
 (gaps["Станция"] || []).forEach((o, i, list) => {
   if (o.kind === "tech" && o.title === "Собственное железо") list[i] = { ...o, ...swap("t-zhelezo-flat") };
+});
+
+chrono.forEach((story) => {
+  if (story.year >= 2010 && gaps[story.short]) gaps[story.short] = gaps[story.short].map(toPlain);
 });
 
 net.gaps = gaps;
