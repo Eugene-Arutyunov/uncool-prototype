@@ -5,7 +5,7 @@
     белые окна историй и разрывы между ними. Летающего слоя с плитками больше нет (слой core спрятан);
   — лента одна и длинная: все истории по годам стоят в ней с самого начала, переход к истории только
     перемещает по ней, ничего не перестраивая;
-  — навигация на первом экране (buildMap), по центру: сетка низких ячеек по 6 в строке — истории
+  — навигация на первом экране (buildMap), по центру: сетка низких ячеек по 5 в строке — истории
     по годам, картинка в каждой; под сеткой — широкая ячейка с тоннелем (оживает при наведении)
     и строка состояния: они прилипают к низу экрана, пока сетка не прокручена до конца, и уезжают
     вместе с ней; ячейка — «случайно
@@ -25,6 +25,7 @@
     сходятся в одной точке: чем быстрее, тем ближе эта точка к экрану (drawSky);
   — справа свой скроллбар: прогресс по всему проекту, а не по загруженной части ленты (progress);
   — сверху интерфейс yandex.ru/company в тёмной теме (шапка, «‹ О компании»), разметка — в index.njk;
+  — короткие истории удлинены выдуманным для прототипа блоком текста (addFiller, filler.json);
   — к настоящему стилизация уходит: 2010-е — жёлтый фон без свечения и звёзд, 2020-е — светло-серая
     страница с белыми окнами; шапка на них обычная светлая (theme).
 */
@@ -79,14 +80,13 @@
   }
 
   /* ---------- Прочитанное ----------
-     Показаться на экране мало. История прочитана, когда выполнено оба условия:
-     — на неё потрачено не меньше времени, чем нужно, чтобы бегло прочитать её текст: число слов
-       при скорости READ_WPM слов в минуту, но не меньше READ_MIN секунд. Время идёт, пока окно истории
-       занимает середину экрана, вкладка открыта и не идёт прыжок (readTick, дважды в секунду);
-     — её конец побывал на экране.
+     Показаться на экране мало, но и дочитывать до конца не обязательно. История прочитана, когда на ней
+     задержались: время считается по числу слов при скорости READ_WPM слов в минуту (это не чтение, а
+     просмотр по диагонали), не меньше READ_MIN и не больше READ_MAX секунд. Время идёт, пока окно истории
+     занимает середину экрана, вкладка открыта и не идёт прыжок (дважды в секунду).
      Названия прочитанных лежат в localStorage и переживают перезагрузку.
      DEV_RESET — пока идёт разработка: при каждой загрузке страницы список прочитанного сбрасывается. */
-  var READ_WPM = 500, READ_MIN = 5;
+  var READ_WPM = 2500, READ_MIN = 4, READ_MAX = 12;
   var READ_KEY = "narrativev1-read";
   var DEV_RESET = true;
   var read = new Set();
@@ -189,7 +189,7 @@
   function model(cell, pic, m) {
     var ratio = m.ratio || m.w / m.h;
     pic.style.aspectRatio = ratio.toFixed(4);
-    pic.style.width = (ratio >= 1 ? 100 : 100 * ratio).toFixed(2) + "%";
+    pic.style.width = (MAP_PIC * (ratio >= 1 ? 100 : 100 * ratio)).toFixed(2) + "%";
     var box = pic.appendChild(h("span", "model"));
     function layer(cls, src, rect) {
       var el = box.appendChild(h("span", cls));
@@ -257,6 +257,7 @@
   }
 
   /* картинка истории в квадратной ячейке карты: вписана целиком, по центру */
+  var MAP_PIC = 0.86;   /* доля ширины ячейки (без полей), которую занимает широкая картинка */
   function picture(cell, node) {
     if (MODELS[node.label]) {
       model(cell, cell.appendChild(h("span", "map__pic map__pic_model")), MODELS[node.label]);
@@ -270,7 +271,7 @@
     function fit(area) {
       var r = area.w / area.h;
       pic.style.aspectRatio = r.toFixed(4);
-      pic.style.width = (r >= 1 ? 100 : 100 * r).toFixed(2) + "%";
+      pic.style.width = (MAP_PIC * (r >= 1 ? 100 : 100 * r)).toFixed(2) + "%";
       place(img, t, area);
     }
     fit(screenOf(t));
@@ -285,19 +286,21 @@
 
   /* ---------- Карта историй ----------
      Большая — навигация на первом экране; маленькая (mini) — в начале каждого разрыва, без картинок.
-     Слева сетка ячеек по MAP_ROW в строке (истории по годам, пустые ячейки добивают последнюю строку),
-     справа большая ячейка случайного прыжка, внизу строка состояния. */
-  var MAP_ROW = 6;
-  var statusEl = null, resetEl = null;
+     Сверху сетка ячеек по MAP_ROW в строке (истории по годам, пустые ячейки добивают последнюю строку),
+     под ней кнопка случайного прыжка — скруглённый прямоугольник, не ячейка, — и строка состояния
+     без контура: название истории под курсором (у большой карты — с годом и мета-информацией).
+     У большой карты кнопка и строка лежат в подвале, который прилипает к низу экрана. */
+  var MAP_ROW = 5, MAP_SHIFT = [0, 0];   /* сдвиг строк выключен: [доля у верхней строки, у нижней] */
+  var statusEl = null, resetEl = null, bigJump = null;
 
   function buildMap(mini, here) {
     var el = h("nav", mini ? "map map_mini" : "map");
     el.setAttribute("aria-label", "Все истории");
-    /* строка состояния: у большой карты — showStatus, у маленькой — название истории или подпись прыжка */
+    /* строка состояния: у большой карты — showStatus, у маленькой — название истории и год */
     var miniText = null;
     function say(what) {
       if (!mini) { showStatus(what); return; }
-      miniText.textContent = what === "jump" ? JUMP_TEXT : what ? what.label + ", " + what.year : "";
+      miniText.textContent = what ? what.label + ", " + what.year : "";
     }
     var cells = el.appendChild(h("div", "map__grid"));
     order.forEach(function (node) {
@@ -308,7 +311,15 @@
       b.setAttribute("aria-label", node.label + ", " + node.year);
       if (read.has(node.label)) b.classList.add("is-read");
       if (node === here) b.classList.add("is-here");
-      if (!mini) picture(b, node);
+      if (!mini) {
+        picture(b, node);
+        /* строки сдвинуты через одну влево и вправо, чтобы картинки не склеивались в вертикальные
+           колонки: чем выше строка, тем сильнее (от MAP_SHIFT[0] у верхней до MAP_SHIFT[1] у нижней,
+           доля ширины ячейки) */
+        var row = Math.floor(order.indexOf(node) / MAP_ROW), rows = Math.ceil(order.length / MAP_ROW);
+        var shift = MAP_SHIFT[0] + (MAP_SHIFT[1] - MAP_SHIFT[0]) * row / Math.max(1, rows - 1);
+        b.style.setProperty("--sx", ((row % 2 ? 1 : -1) * shift * 100).toFixed(1) + "cqw");
+      }
       b.addEventListener("mouseenter", function () { say(node); });
       b.addEventListener("mouseleave", function () { say(null); });
       b.addEventListener("focus", function () { say(node); });
@@ -316,22 +327,23 @@
       b.addEventListener("click", function () { open(node); });
     });
     for (var i = order.length; i % MAP_ROW; i++) cells.appendChild(h("span", "map__cell map__cell_empty"));
-    /* у большой карты ячейка прыжка и строка состояния — в подвале, который прилипает к низу экрана */
+    /* у большой карты кнопка прыжка и строка состояния — в подвале, который прилипает к низу экрана */
     var foot = mini ? el : el.appendChild(h("div", "map__foot"));
     var jumpEl = foot.appendChild(h("button", "map__jump"));
     jumpEl.type = "button";
-    jumpEl.addEventListener("click", function () { randomJump(here); });
-    jumpEl.addEventListener("mouseenter", function () { say("jump"); });
-    jumpEl.addEventListener("mouseleave", function () { say(null); });
+    makeHole(jumpEl);
     if (mini) {
+      /* в маленькой карте кнопка без текста */
       jumpEl.setAttribute("aria-label", JUMP_TEXT);
+      jumpEl.title = JUMP_TEXT;
+      jumpEl.addEventListener("click", function () { randomJump(here); });
       miniText = el.appendChild(h("span", "map__status")).appendChild(h("span", "map__status-text"));
     } else {
-      jumpEl.appendChild(holeCanvas);
+      bigJump = jumpEl;
       /* подпись — по центру тоннеля, в одну строку */
       jumpEl.appendChild(h("span", "map__jump-text", JUMP_TEXT));
-      jumpEl.addEventListener("mouseenter", function () { holeOn(true); });
-      jumpEl.addEventListener("mouseleave", function () { holeOn(false); });
+      /* нажатая кнопка переезжает в угол экрана (flyCorner) */
+      jumpEl.addEventListener("click", function () { flyCorner(); randomJump(null); });
       var bar = foot.appendChild(h("div", "map__status"));
       statusEl = bar.appendChild(h("span", "map__status-text"));
       resetEl = bar.appendChild(h("button", "map__reset", "сбросить прочитанное"));
@@ -352,7 +364,7 @@
      Пока курсор над картой, каждая картинка повёрнута «лицом» к нему: точка взгляда — над курсором
      на высоте LOOK_DEPTH ширин ячейки, дальше LOOK_TURN × 90° картинка не повернётся. Картинка под
      курсором за ним не ездит, только увеличивается (narrative.css). Курсор ушёл с карты — всё плавно
-     возвращается.
+     возвращается в покой: в покое картинки повёрнуты к центру сетки (lookRest).
      Поворачивается только transform у картинки; при prefers-reduced-motion слежения нет. */
   var LOOK_DEPTH = 2.2, LOOK_TURN = 0.8;
   var lookPics = [], lookAt = null, lookQueued = false;
@@ -370,19 +382,31 @@
     el.addEventListener("pointerleave", function () {
       lookAt = null;
       el.classList.remove("is-look");
-      lookPics.forEach(function (o) {
-        ["--rx", "--ry"].forEach(function (v) { o.pic.style.removeProperty(v); });
-      });
+      lookRest();
     });
+    lookGrid = el.querySelector(".map__grid");
+    requestAnimationFrame(lookRest);
+    window.addEventListener("resize", lookRest);
   }
 
-  function look() {
+  /* в покое картинки повёрнуты к центру сетки */
+  var lookGrid = null;
+  function lookRest() {
+    if (lookAt || !lookGrid) return;
+    if (still.matches) return;
+    var r = lookGrid.getBoundingClientRect();
+    look({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+  }
+
+  function look(point) {
     lookQueued = false;
-    if (!lookAt) return;
+    if (!point || typeof point === "number") point = lookAt;
+    if (!point) return;
+    var lookAt_ = point;
     var deg = LOOK_TURN * 180 / Math.PI;
     lookPics.forEach(function (o) {
       var r = o.cell.getBoundingClientRect(), size = r.width;
-      var dx = lookAt.x - (r.left + size / 2), dy = lookAt.y - (r.top + r.height / 2);
+      var dx = lookAt_.x - (r.left + size / 2), dy = lookAt_.y - (r.top + r.height / 2);
       var depth = LOOK_DEPTH * size, st = o.pic.style;
       st.setProperty("--persp", (size * 5).toFixed(0) + "px");
       /* курсор правее — картинка поворачивается вправо; ниже — наклоняется вниз */
@@ -396,10 +420,7 @@
     if (!statusEl) return;
     statusEl.textContent = "";
     var left = order.filter(function (n) { return !read.has(n.label); }).length;
-    if (what === "jump") {
-      statusEl.appendChild(h("b", null, JUMP_TEXT));
-      statusEl.appendChild(h("span", null, left ? "непрочитанных: " + left : "все истории прочитаны, выберем любую"));
-    } else if (what) {
+    if (what) {
       var s = what.story;
       /* год — первым */
       statusEl.appendChild(h("span", null, s.year + (s.approx ? ", примерно" : "")));
@@ -423,64 +444,151 @@
     open(pool[Math.floor(Math.random() * pool.length)]);
   }
 
-  /* ---------- Чёрная дыра в ячейке случайного прыжка ----------
-     Холст, только радиальные градиенты: дальнее свечение и мягкие светящиеся кольца тоннеля, которые
-     складываются светом; к центру темнеет. В покое картинка неподвижна; при наведении кольца бегут к краям. */
-  var holeCanvas = h("canvas", "map__hole");
-  var holeCtx = holeCanvas.getContext("2d");
-  var holeFast = false, holeTime = 0, holeLast = 0, holeW = 0, holeH = 0;
+  /* ---------- Кнопка случайного прыжка в углу экрана ----------
+     Большая кнопка под сеткой видна только на первом экране. Когда её не видно, та же кнопка доступна
+     в правом нижнем углу (.corner, position: fixed): квадрат той же высоты и на той же высоте, что большая
+     кнопка, когда она прилипла к низу экрана, — то есть большая, суженная и сдвинутая вправо; подпись
+     в четыре строки.
+     — Страницу просто прокрутили, и большая кнопка ушла за край — угловая появляется плавно.
+     — Большую нажали — она сама «переезжает» в угол: угловая встаёт точно на её место и за CORNER_MS
+       съезжает вправо, сужаясь до квадрата; подпись в одну строку сменяется подписью в четыре;
+       большая на это время спрятана.
+     — Большая снова на экране (вернулись наверх) — угловая плавно исчезает, большая на месте.
+     — После нажатия прыжок может оказаться близким, и большая кнопка останется на экране: тогда, когда
+       страница доедет, угловая исчезнет, а большая вернётся (cornerHold держит угловую, пока идёт переезд).
+     — Нажали, пока идёт прыжок, — ничего не происходит. При prefers-reduced-motion переезда нет.
+     cornerSync вызывается на каждом кадре (frame). */
+  var CORNER_MS = 700;
+  var corner = h("button", "corner");
+  corner.type = "button";
+  corner.setAttribute("aria-label", JUMP_TEXT);
+  /* две подписи: в одну строку, как у большой кнопки (видна только в начале переезда), и в четыре */
+  corner.appendChild(h("span", "corner__one", JUMP_TEXT));
+  var cornerFour = corner.appendChild(h("span", "corner__four"));
+  ["Случайно", "прыгнуть", "в новую", "историю"].forEach(function (line) { cornerFour.appendChild(h("span", null, line)); });
+  corner.addEventListener("click", function () {
+    if (!corner.classList.contains("is-on")) return;
+    randomJump(reading.sheet && reading.t > 0.3 ? reading.sheet.node : null);
+  });
+  document.body.appendChild(corner);
+  makeHole(corner);
+  var cornerHold = 0;
+
+  function bigShown() {
+    if (!bigJump) return false;
+    var r = bigJump.getBoundingClientRect();
+    return r.bottom > 0 && r.top < window.innerHeight;
+  }
+
+  function flyCorner() {
+    if (jumping || still.matches || corner.classList.contains("is-on")) return;
+    var r = bigJump.getBoundingClientRect(), st = corner.style;
+    /* куда ехать: место угловой кнопки по её стилям */
+    corner.classList.add("is-measure");
+    var end = corner.getBoundingClientRect();
+    corner.classList.remove("is-measure");
+    st.transition = "none";
+    st.left = r.left + "px"; st.top = r.top + "px"; st.width = r.width + "px"; st.height = r.height + "px";
+    st.right = "auto"; st.bottom = "auto";
+    /* скругление в начале — как у большой кнопки, по дороге уменьшается до своего */
+    st.borderRadius = getComputedStyle(bigJump).borderTopLeftRadius;
+    corner.classList.add("is-on", "is-fly", "is-wide");
+    bigJump.style.visibility = "hidden";
+    corner.getBoundingClientRect();
+    st.transition = "";
+    corner.classList.remove("is-wide");
+    st.left = end.left + "px"; st.top = end.top + "px"; st.width = end.width + "px"; st.height = end.height + "px";
+    st.borderRadius = "";
+    cornerHold = performance.now() + CORNER_MS + 100;
+    setTimeout(function () {
+      /* доехала: дальше стоит в углу по своим стилям */
+      corner.classList.remove("is-fly");
+      ["left", "top", "width", "height", "right", "bottom"].forEach(function (k) { st[k] = ""; });
+      cornerSync();
+    }, CORNER_MS + 100);
+  }
+
+  function cornerSync() {
+    if (performance.now() < cornerHold || jumping) return;
+    var on = !bigShown();
+    corner.classList.toggle("is-on", on);
+    if (!on && bigJump) bigJump.style.visibility = "";
+  }
+
+  /* ---------- Тоннель на кнопках случайного прыжка ----------
+     У каждой кнопки — большой, угловой и маленьких в разрывах — свой холст (makeHole). Только радиальные
+     градиенты: дальнее свечение и мягкие светящиеся кольца, которые складываются светом; к центру
+     темнеет. В покое картинка неподвижна; при наведении кольца бегут к краям — у всех кнопок одинаково. */
   var RINGS = 7;
   var RING_COLORS = ["255,255,255", "255,216,77", "169,139,255"];
+  /* список заводится при первой кнопке: угловая создаётся раньше, чем выполняется эта строка */
+  var holes;
 
-  function sizeHole() {
-    var r = holeCanvas.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
-    holeW = r.width; holeH = r.height;
-    holeCanvas.width = Math.round(holeW * dpr); holeCanvas.height = Math.round(holeH * dpr);
-    holeCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    drawHole();
-  }
+  function makeHole(button) {
+    var canvas = h("canvas", "hole"), c = canvas.getContext("2d");
+    var hole = { W: 0, H: 0, time: 0, last: 0, on: false };
+    button.insertBefore(canvas, button.firstChild);
 
-  function drawHole() {
-    var c = holeCtx, cx = holeW / 2, cy = holeH / 2, R = Math.hypot(holeW, holeH) * 0.6;
-    c.globalCompositeOperation = "source-over";
-    c.globalAlpha = 1;
-    c.clearRect(0, 0, holeW, holeH);
-    if (!holeW) return;
-    var r0 = Math.min(holeW, holeH) * 0.13, g, i;
-    c.globalCompositeOperation = "lighter";
-    /* дальнее свечение */
-    g = c.createRadialGradient(cx, cy, 0, cx, cy, R * 0.8);
-    g.addColorStop(0, "rgba(169,139,255,.3)");
-    g.addColorStop(0.5, "rgba(120,80,255,.1)");
-    g.addColorStop(1, "rgba(120,80,255,0)");
-    c.fillStyle = g;
-    c.fillRect(0, 0, holeW, holeH);
-    /* кольца тоннеля: чем дальше от центра, тем шире и мягче */
-    for (i = 0; i < RINGS; i++) {
-      var s = (i / RINGS + holeTime * 0.1) % 1;
-      var r = r0 + (R - r0) * Math.pow(s, 1.8), half = r * 0.22 + 4;
-      var alpha = Math.min(1, s * 4) * (1 - s) * 0.5;
-      g = c.createRadialGradient(cx, cy, Math.max(0, r - half), cx, cy, r + half);
-      g.addColorStop(0, "rgba(" + RING_COLORS[i % 3] + ",0)");
-      g.addColorStop(0.5, "rgba(" + RING_COLORS[i % 3] + "," + alpha.toFixed(3) + ")");
-      g.addColorStop(1, "rgba(" + RING_COLORS[i % 3] + ",0)");
+    hole.size = function () {
+      var r = canvas.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+      /* кнопка, которая сейчас растянута переездом, меряется по своему обычному размеру */
+      hole.W = canvas.offsetWidth || r.width; hole.H = canvas.offsetHeight || r.height;
+      canvas.width = Math.round(hole.W * dpr); canvas.height = Math.round(hole.H * dpr);
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      hole.draw();
+    };
+
+    hole.draw = function () {
+      var W = hole.W, H = hole.H, cx = W / 2, cy = H / 2, R = Math.hypot(W, H) * 0.6;
+      c.globalCompositeOperation = "source-over";
+      c.globalAlpha = 1;
+      c.clearRect(0, 0, W, H);
+      if (!W) return;
+      var r0 = Math.min(W, H) * 0.13, g, i;
+      c.globalCompositeOperation = "lighter";
+      /* дальнее свечение */
+      g = c.createRadialGradient(cx, cy, 0, cx, cy, R * 0.8);
+      g.addColorStop(0, "rgba(169,139,255,.3)");
+      g.addColorStop(0.5, "rgba(120,80,255,.1)");
+      g.addColorStop(1, "rgba(120,80,255,0)");
       c.fillStyle = g;
-      c.fillRect(0, 0, holeW, holeH);
+      c.fillRect(0, 0, W, H);
+      /* кольца тоннеля: чем дальше от центра, тем шире и мягче */
+      for (i = 0; i < RINGS; i++) {
+        var s = (i / RINGS + hole.time * 0.1) % 1;
+        var r = r0 + (R - r0) * Math.pow(s, 1.8), half = r * 0.22 + 4;
+        var alpha = Math.min(1, s * 4) * (1 - s) * 0.5;
+        g = c.createRadialGradient(cx, cy, Math.max(0, r - half), cx, cy, r + half);
+        g.addColorStop(0, "rgba(" + RING_COLORS[i % 3] + ",0)");
+        g.addColorStop(0.5, "rgba(" + RING_COLORS[i % 3] + "," + alpha.toFixed(3) + ")");
+        g.addColorStop(1, "rgba(" + RING_COLORS[i % 3] + ",0)");
+        c.fillStyle = g;
+        c.fillRect(0, 0, W, H);
+      }
+      c.globalCompositeOperation = "source-over";
+    };
+
+    function tick(now) {
+      if (!hole.on) return;
+      requestAnimationFrame(tick);
+      hole.time += hole.last ? Math.min(0.1, (now - hole.last) / 1000) * 3 : 0;
+      hole.last = now;
+      hole.draw();
     }
-    c.globalCompositeOperation = "source-over";
-  }
-
-  function holeOn(on) {
-    if (on && !holeFast && !still.matches) { holeLast = 0; requestAnimationFrame(holeTick); }
-    holeFast = on;
-  }
-
-  function holeTick(now) {
-    if (!holeFast) return;
-    requestAnimationFrame(holeTick);
-    holeTime += holeLast ? Math.min(0.1, (now - holeLast) / 1000) * 3 : 0;
-    holeLast = now;
-    drawHole();
+    button.addEventListener("mouseenter", function () {
+      if (hole.on || still.matches) return;
+      hole.on = true; hole.last = 0;
+      requestAnimationFrame(tick);
+    });
+    button.addEventListener("mouseleave", function () { hole.on = false; });
+    /* холст перемеряется при любой смене размера кнопки: угловая кнопка сужается при переезде,
+       и градиент, нарисованный под прежнюю ширину, иначе остаётся сплющенным */
+    if (window.ResizeObserver) new ResizeObserver(function () {
+      if (canvas.offsetWidth !== hole.W || canvas.offsetHeight !== hole.H) hole.size();
+    }).observe(canvas);
+    holes = holes || [];
+    holes.push(hole);
+    return hole;
   }
 
   /* ---------- Лента ----------
@@ -505,7 +613,7 @@
      подбирается так, чтобы строка заняла всю эту ширину (fitTitle). Абзац той же ширины — текст с главной
      (src/index.njk), конец переписан под нарратив. Сразу под ними — карта историй. */
   var GUTTER = 24;
-  var HERO_TEXT = "Яндекс начинался с поисковика, который понимал русский язык, а вырос в десятки сервисов, которыми пользуются каждый день. За это время накопилось много историй: про то, как появлялись продукты, откуда брались названия и почему некоторые решения сначала казались странными. Здесь мы собрали 30 таких историй. Вместе они складываются в одну — про то, как компания думала, ошибалась и придумывала новое.";
+  var HERO_TEXT = "Яндекс начинался с поисковика, который понимал русский язык, а вырос в десятки сервисов, которыми пользуются каждый день. Здесь 30 историй о том, как появлялись продукты, откуда брались названия и почему странные решения оказывались верными.";
   var intro = h("section", "intro");
   var heroBox = intro.appendChild(h("div", "intro__hero")).appendChild(h("div", "reader__hero-box"));
   var heroTitle = heroBox.appendChild(h("h1", "reader__hero-title", "30 историй Яндекса"));
@@ -638,17 +746,20 @@
      jumpK (0…1) — насколько прыжок в разгаре. При prefers-reduced-motion страница просто встаёт на место. */
   /* разгон короткий (доля JUMP_IN времени), торможение длинное и мягкое (доля JUMP_OUT) */
   var JUMP_MS = 1700, JUMP_IN = 0.24, JUMP_OUT = 0.58, JUMP_RUN = 0.8, JUMP_SPEED = 36000;
+  /* короткий прыжок (через одну-две истории): доля длительности и доля скорости звёзд */
+  var JUMP_SHORT = { ms: 0.55, speed: 0.4 };
   var jumping = null, jumpK = 0, jumpVel = 0, skyShift = 0;
 
   /* куда прокрутить, чтобы окно истории встало у верха экрана */
   function topOf(el) { return el.getBoundingClientRect().top + window.scrollY - window.innerHeight * 0.08; }
 
-  function jump(el) {
+  function jump(el, short) {
     if (still.matches) { window.scrollTo(0, topOf(el)); return; }
     if (jumping) return;
     var from = window.scrollY, to = topOf(el);
     jumping = {
       start: performance.now(), last: 0, el: el, from: from, dir: to >= from ? 1 : -1,
+      ms: JUMP_MS * (short ? JUMP_SHORT.ms : 1), speed: JUMP_SPEED * (short ? JUMP_SHORT.speed : 1),
       run: Math.min(JUMP_RUN * window.innerHeight, Math.abs(to - from) / 2),
       era0: skyEra, era1: eraOf((sheets.filter(function (s) { return s.el === el; })[0] || {}).node || { year: 0 }), p: 0,
     };
@@ -659,7 +770,7 @@
     var j = jumping;
     if (!j) return;
     /* время кадра бывает чуть раньше начала прыжка */
-    var p = Math.min(1, Math.max(0, (now - j.start) / JUMP_MS));
+    var p = Math.min(1, Math.max(0, (now - j.start) / j.ms));
     var dt = j.last ? Math.min(0.1, (now - j.last) / 1000) : 0;
     j.last = now;
     j.p = p;
@@ -677,13 +788,15 @@
          на каждом кадре — лента могла чуть сдвинуться */
       y = topOf(j.el) - j.dir * j.run * Math.pow(b, 4);
     }
-    jumpVel = j.dir * JUMP_SPEED * jumpK;
+    jumpVel = j.dir * j.speed * jumpK;
     skyShift += jumpVel * dt;
     reader.style.opacity = intro.style.opacity = (1 - hidden).toFixed(3);
     window.scrollTo(0, y);
     if (p >= 1) {
       jumping = null;
       jumpK = 0; jumpVel = 0;
+      /* близкий прыжок мог оставить большую кнопку на экране — после переезда угловой это проверится */
+      setTimeout(cornerSync, 50);
       reader.style.opacity = intro.style.opacity = "";
       window.scrollTo(0, topOf(j.el));
     }
@@ -773,17 +886,183 @@
     return el;
   }
 
+  /* Короткие истории (без полного текста) удлинены выдуманным для прототипа блоком: подзаголовок и
+     текст из filler.json — абзацы, подзаголовки, списки и цитаты. Блок встаёт после описания истории, перед списком материалов.
+     Истории с полным текстом не трогаются. */
+  var FILLER = data.filler || {};
+  var FILLER_TITLE = "А это выдуманный для прототипа блок текста";
+  function addFiller(body, node) {
+    var list = FILLER[node.label], root = body.shadowRoot;
+    var article = root && root.querySelector("article.story");
+    if (!list || !article || document.querySelector('template.story-text[data-story="' + node.label + '"]')) return;
+    var section = h("section", "story__filler");
+    section.appendChild(h("h2", null, FILLER_TITLE));
+    /* элемент — абзац (строка), подзаголовок {h}, цитата {q} или список {list} */
+    list.forEach(function (item) {
+      if (typeof item === "string") section.appendChild(h("p", null, item));
+      else if (item.h) section.appendChild(h("h3", null, item.h));
+      else if (item.q) section.appendChild(h("blockquote")).appendChild(h("p", null, item.q));
+      else if (item.list) {
+        var ul = section.appendChild(h("ul"));
+        item.list.forEach(function (li) { ul.appendChild(h("li", null, li)); });
+      }
+    });
+    article.insertBefore(section, article.querySelector(".story__sources"));
+  }
+
+  /* Оформление текста истории в нарративе. Сам текст лежит в shadow DOM со стилями story.css, общими
+     с плитками v1–v4; здесь к ним добавляется свой слой (STORY_CSS), а поля окна — в narrative.css:
+     левое поле такое же, как верхнее; заголовок сильно крупнее и шире колонки, подпись над ним чуть
+     крупнее; основной кегль 20/29 вместо 16/23; колонка 680 px вместо 520 — справа остаётся широкое поле;
+     блок метаданных — во всю ширину окна, в две половины (addTop). */
+  var STORY_CSS = [
+    ":host { --size-m: 20px; --line-m: 29px; --size-l: 88px; --line-l: .96; --gap: 19px; --section: 52px; }",
+    ".story > *:not(figure):not(.longread__pair):not(.longread__with-note) { max-width: 680px; }",
+    ".story > .story__head:not(figure):not(.longread__pair):not(.longread__with-note) { max-width: 900px; }",
+    ".story__title { letter-spacing: -.015em; text-wrap: balance; }",
+    ".story__head .label { margin-bottom: 22px; font-size: 15px; line-height: 20px; }",
+    ".story figcaption { max-width: 680px; }",
+    "@container story (min-width: 701px) { .longread__with-note { grid-template-columns: minmax(0, 680px) 160px; } }",
+    "@container story (max-width: 700px) { :host { --size-m: 18px; --line-m: 26px; --size-l: 48px; --line-l: 1; } }",
+    /* верх истории: две равные половины во всю ширину окна — метаданные и колонка блоков (storyAside) */
+    ".story > .story__top:not(figure):not(.longread__pair):not(.longread__with-note) { max-width: none; }",
+    ".story__top { display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; align-items: start; }",
+    ".story__top .story__meta { margin: 0; }",
+    /* колонка блоков: без плашек, блоки разделены линейками */
+    ".aside { display: block; border-top: 1px solid var(--rule, rgba(58, 58, 56, .18)); }",
+    ".aside__block { box-sizing: border-box; display: block; width: 100%; margin: 0; padding: 9px 0 11px; border: 0; border-bottom: 1px solid var(--rule, rgba(58, 58, 56, .18)); border-radius: 0; background: none; color: inherit; font: var(--size-s)/var(--line-s) var(--sans); letter-spacing: .01em; text-align: left; }",
+    ".aside__label { display: block; margin-bottom: 5px; font-size: 10px; line-height: 14px; letter-spacing: .075em; text-transform: uppercase; color: var(--muted); }",
+    ".aside__text { display: block; font: 13px/18px var(--sans); }",
+    ".aside__date { display: inline; margin-right: .5em; font: 500 13px/18px var(--sans); letter-spacing: 0; }",
+    ".aside__date + .aside__text { display: inline; }",
+    ".aside__people { display: flex; flex-wrap: wrap; gap: 6px 14px; }",
+    ".aside__person { display: flex; align-items: center; gap: 7px; font: 13px/16px var(--sans); }",
+    ".aside__face { position: relative; flex: none; width: 28px; height: 28px; overflow: hidden; border-radius: 50%; background: #000; }",
+    ".aside__face img, .aside__thumb img { position: absolute; display: block; max-width: none; }",
+    /* ссылка на историю: наведение включается сразу, возвращается плавно */
+    "button.aside__block { display: flex; align-items: center; gap: 12px; cursor: pointer; }",
+    ".aside__thumb { position: relative; flex: none; width: 52px; overflow: hidden; border-radius: 2px; background: #000; }",
+    ".aside__link { flex: 1; min-width: 0; }",
+    ".aside__link .aside__label { margin-bottom: 2px; }",
+    ".aside__title { display: inline; font: 500 14px/18px var(--sans); text-decoration: underline; text-decoration-color: rgba(58, 58, 56, .3); text-underline-offset: 3px; transition: text-decoration-color .4s ease; }",
+    "button.aside__block:hover .aside__title { text-decoration-color: currentColor; transition-duration: 0s; }",
+    ".aside__year { display: inline; margin-left: .5em; color: var(--muted); font-size: 13px; }",
+    "@container story (max-width: 700px) { .story__top { grid-template-columns: 1fr; row-gap: 28px; } }",
+  ].join("\n");
+
+  /* ---------- Верх истории: метаданные и колонка блоков ----------
+     Блок метаданных стоит во всю ширину окна и делится на две равные половины: слева — год, юнит, герои
+     и технологии, как раньше; справа — компактная колонка из двух–четырёх блоков через линейки, собранных из связей
+     истории (storyAside):
+       — люди истории, у которых есть портрет, — кружочками с именами;
+       — событие, связанное с историей, — дата и текст;
+       — ссылка на связанную историю — ту, с которой больше всего общих героев и технологий;
+       — ссылка на следующую историю по годам (если блоков меньше четырёх и она не совпала со связанной);
+       — если блоков меньше двух — место истории в ленте и ссылка на предыдущую.
+     Ссылки ведут к истории в ленте (open). */
+  var FACES = {};
+  Object.keys(data.gaps || {}).forEach(function (k) {
+    data.gaps[k].forEach(function (o) { if (o.kind === "person") FACES[o.title] = o; });
+  });
+  function bare(ref) { return String(ref).replace(/\?$/, ""); }
+
+  function crop(box, t) {
+    var img = box.appendChild(h("img"));
+    img.alt = "";
+    img.loading = "lazy";
+    var area = screenOf(t);
+    box.style.aspectRatio = (area.w / area.h).toFixed(4);
+    place(img, t, area);
+    img.src = t.src;
+    return box;
+  }
+
+  function related(node) {
+    var a = node.story, best = null, score = 0;
+    order.forEach(function (n) {
+      if (n === node) return;
+      var b = n.story, v = 0;
+      a.heroes.forEach(function (x) { if (b.heroes.map(bare).indexOf(bare(x)) >= 0) v += 2; });
+      a.techs.forEach(function (x) { if (b.techs.indexOf(x) >= 0) v += 1; });
+      /* при равном счёте — ближайшая по годам */
+      if (v > score || (v === score && v > 0 && Math.abs(n.year - node.year) < Math.abs(best.year - node.year))) { score = v; best = n; }
+    });
+    return best;
+  }
+
+  function linkBlock(label, target) {
+    var b = h("button", "aside__block");
+    b.type = "button";
+    var t = data.tiles["story:" + target.label];
+    if (t) crop(b.appendChild(h("span", "aside__thumb")), t);
+    var box = b.appendChild(h("span", "aside__link"));
+    box.appendChild(h("span", "aside__label", label));
+    box.appendChild(h("span", "aside__title", target.story.title || target.label));
+    box.appendChild(h("span", "aside__year", String(target.year)));
+    b.addEventListener("click", function () { open(target); });
+    return b;
+  }
+
+  function storyAside(node) {
+    var aside = h("aside", "aside"), s = node.story;
+    var faces = s.heroes.map(bare).filter(function (name) { return FACES[name]; }).slice(0, 4);
+    if (faces.length) {
+      var people = aside.appendChild(h("div", "aside__block"));
+      people.appendChild(h("span", "aside__label", faces.length > 1 ? "Люди этой истории" : "Человек этой истории"));
+      var row = people.appendChild(h("div", "aside__people"));
+      faces.forEach(function (name) {
+        var one = row.appendChild(h("span", "aside__person"));
+        crop(one.appendChild(h("span", "aside__face")), FACES[name]);
+        one.appendChild(h("span", null, name));
+      });
+    }
+    var event = (data.events || []).filter(function (e) { return e.stories.map(bare).indexOf(node.label) >= 0; })
+      .sort(function (x, y) { return Math.abs(x.year - node.year) - Math.abs(y.year - node.year); })[0];
+    if (event) {
+      var ev = aside.appendChild(h("div", "aside__block"));
+      ev.appendChild(h("span", "aside__label", "В это время"));
+      ev.appendChild(h("span", "aside__date", event.date));
+      ev.appendChild(h("span", "aside__text", event.text));
+    }
+    var rel = related(node), next = order[order.indexOf(node) + 1];
+    if (rel) aside.appendChild(linkBlock("Связанная история", rel));
+    if (next && next !== rel && aside.children.length < 4) aside.appendChild(linkBlock("Дальше по времени", next));
+    /* у истории без связей блоков не хватает: добираем до двух местом в ленте и предыдущей историей */
+    var at = order.indexOf(node), prev = order[at - 1];
+    if (aside.children.length < 2) {
+      var where = h("div", "aside__block");
+      where.appendChild(h("span", "aside__label", "Место в ленте"));
+      where.appendChild(h("span", "aside__date", (at + 1) + " из " + order.length));
+      where.appendChild(h("span", "aside__text", at === order.length - 1 ? "Это последняя история по времени." : "Истории идут по годам, от 1990-х к 2020-м."));
+      aside.insertBefore(where, aside.firstChild);
+    }
+    if (aside.children.length < 2 && prev && prev !== rel) aside.appendChild(linkBlock("Раньше по времени", prev));
+    return aside;
+  }
+
+  function addTop(body, node) {
+    var root = body.shadowRoot, meta = root && root.querySelector(".story__meta");
+    if (!meta) return;
+    var top = h("div", "story__top");
+    meta.parentNode.insertBefore(top, meta);
+    top.appendChild(meta);
+    top.appendChild(storyAside(node));
+  }
+
   function addSheet(node) {
     var el = h("article", "reader__sheet");
     el.dataset.story = node.label + ", " + node.year;
     el.appendChild(core.render(node));
+    if (el.firstChild.shadowRoot) el.firstChild.shadowRoot.appendChild(h("style", null, STORY_CSS));
+    addFiller(el.firstChild, node);
+    addTop(el.firstChild, node);
     var links = storyLinks(node);
     if (links) el.appendChild(links);
     reader.appendChild(el);
     reader.appendChild(gapAfter(node));
     /* сколько секунд нужно на чтение: по числу слов в тексте (текст лежит в shadow DOM) */
     var body = el.firstChild, words = ((body.shadowRoot || body).textContent || "").trim().split(/\s+/).length;
-    sheets.push({ node: node, el: el, need: Math.max(READ_MIN, words / READ_WPM * 60), time: 0, end: false });
+    sheets.push({ node: node, el: el, need: Math.min(READ_MAX, Math.max(READ_MIN, words / READ_WPM * 60)), time: 0 });
   }
 
   /* Лента готова с самого начала и больше не меняется: карта, за ней все истории по годам */
@@ -797,17 +1076,26 @@
     document.body.classList.add("is-reading");
   }
 
-  /* Переход к истории: близко (меньше полутора экранов) страница едет обычной прокруткой,
-     далеко — прыжком. Лента при этом не меняется. */
-  function open(node) {
+  /* Где мы сейчас в ленте: номер истории, которая занимает середину экрана или уже пройдена последней;
+     −1 — начало страницы, до первой истории */
+  function hereIndex() {
+    var mid = window.innerHeight / 2, at = -1;
+    sheets.forEach(function (s, i) { if (s.el.getBoundingClientRect().top <= mid) at = i; });
+    return at;
+  }
+
+  /* Переход на steps историй от текущего места к элементу el. Гиперпрыжок нужен, только когда цель
+     не соседняя: к соседней странице просто едет обычной прокруткой; через одну-две истории — короткий
+     прыжок; дальше — полный. Лента при этом не меняется. */
+  function travel(el, steps) {
     if (jumping) return;
-    var s = sheets.filter(function (x) { return x.node === node; })[0];
-    if (!s) return;
-    if (Math.abs(topOf(s.el) - window.scrollY) < 1.5 * window.innerHeight) {
-      window.scrollTo({ top: topOf(s.el), behavior: still.matches ? "auto" : "smooth" });
-    } else {
-      jump(s.el);
-    }
+    if (steps <= 1) window.scrollTo({ top: Math.max(0, topOf(el)), behavior: still.matches ? "auto" : "smooth" });
+    else jump(el, steps <= 3);
+  }
+
+  function open(node) {
+    var at = order.indexOf(node), s = sheets[at];
+    if (s) travel(s.el, Math.abs(at - hereIndex()));
   }
 
   /* учёт чтения: время идёт у истории, которая занимает середину экрана */
@@ -820,8 +1108,7 @@
       var r = s.el.getBoundingClientRect();
       if (r.top > H / 2 || r.bottom < H / 2) return;
       s.time += READ_STEP;
-      if (r.bottom < H) s.end = true;
-      if (s.end && s.time >= s.need) markRead(s.node);
+      if (s.time >= s.need) markRead(s.node);
     });
   }, READ_STEP * 1000);
 
@@ -904,7 +1191,14 @@
   var logoEl = document.querySelector(".header .logo");
   var menuEl = document.querySelector(".header .menu-services");
 
-  function eraOf(node) { return node.year <= 2009 ? 0 : node.year <= 2019 ? 1 : 2; }
+  /* светлая часть начинается не с 2020 года, а с истории LIGHT_FROM и идёт до конца ленты */
+  var LIGHT_FROM = "Яндекс Еда";
+  var lightAt = order.map(function (n) { return n.label; }).indexOf(LIGHT_FROM);
+  function eraOf(node) {
+    var at = order.indexOf(node);
+    if (lightAt >= 0 && at >= lightAt) return 2;
+    return node.year <= 2009 ? 0 : 1;
+  }
 
   function theme(H) {
     var era = 0;
@@ -937,13 +1231,40 @@
   }
 
   /* ---------- Свой скроллбар ----------
-     Тонкая полоса справа у края, 60% высоты экрана, по середине. Показывает не устройство документа
-     а прогресс по историям: начало страницы — одна доля, каждая история вместе с разрывом после неё —
-     ещё по одной, какой бы длины история ни была.
-     Только показывает: нажатия и перетаскивание не ловит. Настоящая полоса браузера спрятана (narrative.css). */
-  var bar = h("div", "progress");
-  bar.setAttribute("aria-hidden", "true");
-  bar.appendChild(h("span", "progress__thumb"));
+     Тонкая полоса справа у края, по середине экрана; высота — чтобы в ячейку помещалась строка подписи. Показывает прогресс по историям:
+     начало страницы — одна доля, каждая история вместе с разрывом после неё — ещё по одной, какой бы
+     длины история ни была. При наведении полоса раскрывается до 1rem: она покрашена по зонам страницы
+     (космос — чёрный, 2010-е — жёлтый, 2020-е — светло-серый) и расчерчена на ячейки — начало и по одной
+     на историю; слева от каждой ячейки подпись — название истории; ячейка нажимается и ведёт к своему месту. Настоящая полоса браузера спрятана (narrative.css). */
+  /* короткие названия для подписей ячеек */
+  var BAR_NAMES = {
+    "Директ: запуск": "Директ", "Директ: оплата за клик": "Оплата за клик", "Имя «Яндекс»": "Имя",
+    "Яндекс.WiFi": "Вайфай", "Яндекс Браузер": "Браузер", "Толока — народное обучение ИИ": "Толока",
+    "Погода и Метеум": "Погода", "Беспилотник к CES": "Беспилотник",
+  };
+  var bar = h("nav", "progress");
+  bar.setAttribute("aria-label", "Прогресс по историям");
+  var barTrack = bar.appendChild(h("div", "progress__track"));
+  (function () {
+    var units = order.length + 1, colors = ["#000", "#fc0", "#e2e2df"];
+    /* границы зон — по числу историй каждого десятилетия */
+    var n0 = 1 + order.filter(function (n) { return eraOf(n) === 0; }).length;
+    var n1 = n0 + order.filter(function (n) { return eraOf(n) === 1; }).length;
+    var a = (n0 / units * 100).toFixed(2) + "%", b = (n1 / units * 100).toFixed(2) + "%";
+    barTrack.style.setProperty("--zones", "linear-gradient(" + colors[0] + " calc(" + a + " - .5rem), " + colors[1] +
+      " calc(" + a + " + .5rem), " + colors[1] + " calc(" + b + " - .5rem), " + colors[2] + " calc(" + b + " + .5rem))");
+    var top = barTrack.appendChild(h("button", "progress__cell"));
+    top.type = "button";
+    top.appendChild(h("span", "progress__label", "Начало"));
+    top.addEventListener("click", function () { travel(intro, hereIndex() + 1); });
+    order.forEach(function (node) {
+      var c = barTrack.appendChild(h("button", "progress__cell"));
+      c.type = "button";
+      c.appendChild(h("span", "progress__label", BAR_NAMES[node.label] || node.label));
+      c.addEventListener("click", function () { open(node); });
+    });
+  })();
+  barTrack.appendChild(h("span", "progress__thumb"));
   document.body.appendChild(bar);
   var barKey = "";
 
@@ -989,6 +1310,7 @@
     });
     reading.t = bt;
     reading.sheet = best;
+    cornerSync();
     drawSky();
     var sw = sheetWidth(W);
     if (sheetKey !== String(sw)) {
@@ -1009,7 +1331,7 @@
       homeKey = key;
       buildSky(W, H);
     }
-    sizeHole();
+    holes.forEach(function (hole) { hole.size(); });
     frame();
   }
 

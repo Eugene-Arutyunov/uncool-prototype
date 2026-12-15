@@ -107,6 +107,9 @@ chrono.forEach((story) => {
 net.gaps = gaps;
 net.links = links;
 net.nocrop = nocrop || [];
+/* выдуманные для прототипа блоки текста, которыми удлинены короткие истории */
+net.filler = JSON.parse(fs.readFileSync(path.join(__dirname, "filler.json"), "utf8"));
+delete net.filler._;
 
 return { tilesJson: JSON.stringify(net).replace(/</g, "\\u003c") };
 }

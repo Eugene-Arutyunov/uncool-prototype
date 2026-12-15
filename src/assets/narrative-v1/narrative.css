@@ -10,33 +10,216 @@
 
 /* Свой скроллбар: полоса справа у края, 60% высоты экрана, по середине. --p — прогресс 0…1,
    --share — доля одной истории в проекте (длина бегунка); ставит narrative.js (progress).
-   На светлых темах — тёмный. */
+   В покое — тонкая полоса с бегунком. При наведении раскрывается до 1rem (сразу; обратно — плавно):
+   полоса покрашена по зонам страницы (--zones: чёрный, жёлтый, светло-серый) и расчерчена на ячейки,
+   каждая нажимается и ведёт к своему месту; бегунок — рамка вокруг текущей ячейки.
+   .progress — зона наведения шире самой полосы. */
 .progress {
   position: fixed;
-  top: 20vh;
-  right: 12px;
+  /* высота: по строке подписи на ячейку (34 ячейки), но не больше места между шапкой (3.5rem) и угловой
+     кнопкой прыжка (её верх — в 5.95rem от низа экрана); полоса стоит посередине этого места и правым
+     краем — по правому краю угловой кнопки (1rem от края экрана) */
+  --bar: min(27.2rem, 100vh - 10.5rem);
+  top: calc(3.5rem + (100vh - 10rem - var(--bar)) / 2);
+  right: 0;
   z-index: 21;
+  box-sizing: border-box;
+  width: 2rem;
+  height: var(--bar);
+  --label: rgba(255, 255, 255, .55);
+  --label-on: #fff;
+  --thumb: calc(var(--bar) * var(--share, .03));
+}
+
+/* Раскрытая: зона наведения расширяется на подписи. Подложки под ними нет. */
+.progress:hover { width: 10.5rem; }
+
+/* на жёлтой и серой подписи чёрные */
+.is-light .progress {
+  --label: rgba(0, 0, 0, .55);
+  --label-on: #000;
+}
+
+/* подпись ячейки: слева от полосы, выключка вправо; полупрозрачно-белая, под курсором — белая */
+.progress__label {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + .5rem);
+  color: var(--label);
+  font: .5rem/1 "YS Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  letter-spacing: .01em;
+  text-align: right;
+  white-space: nowrap;
+  transform: translateY(-50%);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .4s ease, visibility 0s .4s, color .4s ease;
+}
+
+.progress:hover .progress__label {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0s, visibility 0s, color .4s ease;
+}
+
+.progress:hover .progress__cell:hover .progress__label { color: var(--label-on); transition-duration: 0s; }
+
+.progress__track {
+  position: absolute;
+  top: 0;
+  right: 1rem;
+  display: flex;
+  flex-direction: column;
   width: 3px;
-  height: 60vh;
+  height: 100%;
   border-radius: 2px;
   background: rgba(255, 255, 255, .18);
-  pointer-events: none;
-  --thumb: max(24px, calc(60vh * var(--share, .03)));
+  transition: width .4s ease, border-radius .4s ease, box-shadow .4s ease;
+}
+
+.progress__track::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--zones);
+  opacity: 0;
+  transition: opacity .4s ease;
+}
+
+.progress__cell {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: none;
+  cursor: pointer;
+  transition: border-color .4s ease, background-color .4s ease;
 }
 
 .progress__thumb {
   position: absolute;
   top: 0;
   left: 0;
+  box-sizing: border-box;
   width: 100%;
   height: var(--thumb);
   border-radius: inherit;
   background: #fff;
-  transform: translateY(calc((60vh - var(--thumb)) * var(--p, 0)));
+  transform: translateY(calc((var(--bar) - var(--thumb)) * var(--p, 0)));
+  pointer-events: none;
+  transition: background-color .4s ease, box-shadow .4s ease;
 }
 
-.is-light .progress { background: rgba(0, 0, 0, .15); }
+/* раскрытая полоса — со скруглёнными верхом и низом; скругление по суперэллипсу (corner-shape) */
+.progress__track,
+.progress__track::before,
+.progress__cell { corner-shape: squircle; }
+
+.progress:hover .progress__track {
+  width: 1rem;
+  border-radius: .5rem;
+  box-shadow: 0 0 0 1px rgba(128, 128, 128, .7);
+  transition-duration: 0s;
+}
+
+.progress:hover .progress__track::before { opacity: 1; transition-duration: 0s; }
+
+.progress:hover .progress__cell {
+  border-bottom-color: rgba(128, 128, 128, .6);
+  transition-duration: 0s;
+}
+
+.progress:hover .progress__cell:hover { background-color: rgba(128, 128, 128, .55); }
+.progress__cell:first-child { border-radius: .5rem .5rem 0 0; }
+.progress__cell:nth-last-child(2) { border-radius: 0 0 .5rem .5rem; border-bottom-color: transparent !important; }
+.progress:hover .progress__thumb { border-radius: 3px; }
+
+/* раскрытый бегунок — рамка: белая с чёрной обводкой, видна на любой зоне */
+.progress:hover .progress__thumb {
+  background-color: transparent;
+  box-shadow: inset 0 0 0 2px #fff, 0 0 0 1px #000;
+  transition-duration: 0s;
+}
+
+.is-light .progress__track { background: rgba(0, 0, 0, .15); }
 .is-light .progress__thumb { background: #1a1a1a; }
+
+/* Кнопка случайного прыжка в углу экрана: квадрат со стороной в высоту большой кнопки, стоит на той же
+   высоте, что большая, когда та прилипла к низу экрана (над строкой состояния), — то есть это большая
+   кнопка, суженная и сдвинутая вправо. Подпись в четыре строки. Видна, когда большой нет на экране
+   (класс is-on ставит narrative.js). Появляется и исчезает плавно; после нажатия на большую кнопку
+   переезжает с её места (is-fly: место и размер ставит скрипт, переход — по ним; is-wide — первый кадр
+   переезда, подпись ещё в одну строку). Скругления — по суперэллипсу (corner-shape, пока только в Chrome). */
+.corner {
+  position: fixed;
+  right: 1rem;
+  bottom: 1.75rem;
+  z-index: 19;
+  box-sizing: border-box;
+  width: 4.2rem;
+  height: 4.2rem;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 1.1rem;
+  corner-shape: squircle;
+  background: #17151f;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .22);
+  color: #fff;
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .5s ease, visibility 0s .5s, filter .4s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.corner__one,
+.corner__four {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  text-align: center;
+  white-space: nowrap;
+  transform: translateY(-50%);
+  transition: opacity .45s ease;
+}
+
+.corner__one {
+  font: 500 1.15rem/1.15 "YS Display", "YS Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  opacity: 0;
+}
+
+.corner__four { font: 500 .54rem/1.2 "YS Display", "YS Text", "Helvetica Neue", Helvetica, Arial, sans-serif; }
+.corner__four span { display: block; }
+
+.corner.is-wide .corner__one { opacity: 1; transition: none; }
+.corner.is-wide .corner__four { opacity: 0; transition: none; }
+
+.corner.is-on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity .5s ease, visibility 0s, filter .4s ease;
+}
+
+/* замер места в углу и переезд: без появления, переход — по месту и размеру */
+.corner.is-measure { transition: none; }
+
+.corner.is-fly {
+  transition:
+    left .7s cubic-bezier(.3, 0, .1, 1), top .7s cubic-bezier(.3, 0, .1, 1),
+    width .7s cubic-bezier(.3, 0, .1, 1), height .7s cubic-bezier(.3, 0, .1, 1),
+    border-radius .7s cubic-bezier(.3, 0, .1, 1);
+}
+
+@media (max-width: 760px) {
+  .corner { right: 1rem; }
+}
 
 /* страница прокручивается нативно; настоящей полосы прокрутки не видно — вместо неё .progress */
 .tiles_v4.is-reading { overflow: visible; height: auto; }
@@ -53,9 +236,9 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
 
 /* ---------- Карта историй ----------
    Большая (.map) — навигация на первом экране, маленькая (.map_mini) — в начале каждого разрыва.
-   Слева 80% — сетка квадратных ячеек по 6 в строке, справа 20% — ячейка случайного прыжка, внизу
-   во всю ширину — строка состояния. Ячейки прозрачные, тонкий полупрозрачный контур (--line).
-   --c — цвет истории: им закрашена прочитанная ячейка (класс is-read ставит narrative.js). */
+   Сверху сетка ячеек по 5 в строке: ячейки прозрачные, высотой 58% своей ширины, тонкий полупрозрачный
+   контур (--line). Под сеткой — кнопка случайного прыжка и строка состояния; это не ячейки, контура
+   у них нет. --c — цвет истории (ставит narrative.js). */
 /* большая карта — шириной с заголовок (ширину ставит narrative.js), по центру, с полями по бокам */
 .reader__nav {
   box-sizing: border-box;
@@ -66,29 +249,29 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
 
 .map {
   --line: rgba(255, 255, 255, .28);
-  display: grid;
-  grid-template-columns: 8fr 2fr;
-  border-top: 1px solid var(--line);
-  border-left: 1px solid var(--line);
   color: #fff;
   pointer-events: auto;
 }
 
 .map__grid {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(5, 1fr);
+  border-top: 1px solid var(--line);
+  border-left: 1px solid var(--line);
 }
 
 /* наведение включается сразу, плавно только возврат */
 .map__cell {
   position: relative;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   box-sizing: border-box;
   min-width: 0;
-  aspect-ratio: 1;
+  min-height: 0;
+  aspect-ratio: 1 / .58;
   margin: 0;
-  padding: 10%;
+  padding: 6%;
   border: 0;
   border-right: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
@@ -101,39 +284,12 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
   -webkit-tap-highlight-color: transparent;
 }
 
-/* Большая карта: сетка во всю ширину карты, под ней подвал — ячейка случайного прыжка и строка состояния.
-   Подвал прилипает к низу экрана, пока сетка не прокручена до конца (он виден уже на первом экране),
-   а потом уезжает вверх вместе с ней. Фон у него сплошной, чтобы сетка под ним не просвечивала. */
-.map:not(.map_mini) { display: block; }
-
-.map__foot {
-  position: sticky;
-  bottom: 0;
-  z-index: 2;
-  background: #000;
-  box-shadow: 0 -1px 0 var(--line);
-}
-
-.map__foot .map__jump {
-  display: block;
-  width: 100%;
-  height: 4.2rem;
-}
-
-/* В большой карте ячейка вдвое ниже своей ширины, а картинка считается от ширины ячейки (поля 6%):
-   она выходит за верхний и нижний края, и картинки соседних строк накладываются друг на друга */
-.map:not(.map_mini) .map__cell {
-  aspect-ratio: 1 / .5;
-  padding: 6%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 0;
-}
-
-.map:not(.map_mini) .map__pic { flex: none; }
-
 .map__cell_empty { cursor: default; }
+
+/* в большой карте контуров нет: ни у сетки, ни у ячеек */
+.map:not(.map_mini) .map__grid,
+.map:not(.map_mini) .map__cell { border: 0; }
+
 /* прочитанная история в большой карте — маленькая белая галочка в правом нижнем углу ячейки */
 .map:not(.map_mini) .map__cell.is-read::after {
   content: "";
@@ -154,13 +310,14 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
   outline: none;
 }
 
-/* картинка: «экран» вписан в ячейку, чёрное поле со свечением выходит за его края и за края ячейки */
-/* Картинки следят за курсором: поворот --rx/--ry и сдвиг --hx/--hy ставит narrative.js (look), пока курсор
-   над картой (.is-look); за курсором картинка идёт почти сразу, обратно возвращается плавно.
-   Картинка под курсором за ним не ездит, только увеличивается (свойство scale): сразу при наведении,
-   плавно при уходе курсора. */
+/* Картинка считается от ширины ячейки и выходит за её верхний и нижний края: картинки соседних строк
+   накладываются друг на друга; чёрное поле со свечением выходит ещё дальше (смешивание screen).
+   Картинки следят за курсором: поворот --rx/--ry ставит narrative.js (look), пока курсор над картой
+   (.is-look); за курсором картинка идёт почти сразу, обратно возвращается плавно. Картинка под курсором
+   за ним не ездит, только увеличивается (свойство scale): сразу при наведении, плавно при уходе курсора. */
 .map__pic {
   position: relative;
+  flex: none;
   display: block;
   mix-blend-mode: screen;
   pointer-events: none;
@@ -170,6 +327,11 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
     rotateY(var(--ry, 0deg));
   transition: transform 1s cubic-bezier(.16, 1, .3, 1), scale .6s cubic-bezier(.16, 1, .3, 1);
 }
+
+/* сдвиг строки влево или вправо (--sx в долях ширины ячейки, ставит narrative.js): сдвигается картинка,
+   сама ячейка и контур сетки стоят на месте */
+.map:not(.map_mini) .map__cell { container-type: inline-size; }
+.map:not(.map_mini) .map__cell > * { translate: var(--sx, 0) 0; }
 
 .map.is-look .map__pic { transition: transform .12s linear, scale .6s cubic-bezier(.16, 1, .3, 1); }
 
@@ -191,68 +353,79 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
 
 .map__name { font-size: .5rem; line-height: 1.2; }
 
-/* ячейка случайного прыжка: тоннель на холсте, подпись по его центру в одну строку */
+/* Подвал большой карты — кнопка случайного прыжка и строка состояния. Прилипает к низу экрана, пока сетка
+   не прокручена до конца (он виден уже на первом экране), а потом уезжает вверх вместе с ней.
+   Фон сплошной, чтобы сетка под ним не просвечивала. */
+.map__foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding-top: .5rem;
+  background: #000;
+}
+
+/* Кнопка случайного прыжка: скруглённый прямоугольник, скругления по суперэллипсу (corner-shape, пока
+   только в Chrome; в остальных — обычные). В большой — тоннель на холсте и подпись по центру в одну строку. */
 .map__jump {
   position: relative;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 4.2rem;
   overflow: hidden;
   margin: 0;
   padding: 0;
   border: 0;
-  border-right: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  border-radius: 0;
-  background: none;
+  border-radius: 2.1rem;
+  corner-shape: squircle;
+  background: #17151f;
   color: inherit;
   font: inherit;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
 
-.map__hole {
+.hole {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  /* под курсором тоннель сразу ярче, обратно гаснет плавно */
+  transition: filter .6s ease;
 }
+.map__jump:hover .hole,
+.corner:hover .hole { filter: brightness(1.7); transition-duration: 0s; }
 
 .map__jump-text {
   position: absolute;
   top: 50%;
   left: 0;
   width: 100%;
-  font: 500 .8rem/1.15 "YS Display", "YS Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font: 500 1.15rem/1.15 "YS Display", "YS Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
   text-align: center;
+  white-space: nowrap;
   transform: translateY(-50%);
 }
 
-
-
-/* строка состояния: всё в одну строку, лишнее обрезается */
+/* строка состояния: всё в одну строку по середине, лишнее обрезается; контура нет */
 .map__status {
-  grid-column: 1 / -1;
+  position: relative;
   display: flex;
   align-items: center;
-  gap: .9rem;
   box-sizing: border-box;
   height: 1.75rem;
-  padding: 0 .75rem;
-  border-right: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
   font: .6rem/1.2 "YS Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
   letter-spacing: .01em;
 }
-
-/* текст — по середине строки; «сбросить прочитанное» висит справа и середину не сдвигает */
-.map__status { position: relative; }
 
 .map__status-text {
   flex: 1;
   display: flex;
   justify-content: center;
   gap: .9rem;
+  min-width: 0;
   /* место под «сбросить прочитанное» справа и столько же слева, чтобы середина не уехала */
   padding: 0 6.5rem;
-  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
 }
@@ -264,8 +437,7 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
 .map__reset {
   position: absolute;
   top: 50%;
-  right: .75rem;
-  transform: translateY(-50%);
+  right: 0;
   margin: 0;
   padding: 0;
   border: 0;
@@ -277,53 +449,53 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
   text-underline-offset: .25em;
   opacity: .65;
   cursor: pointer;
+  transform: translateY(-50%);
   transition: opacity .4s ease;
 }
 
 .map__reset:hover { opacity: 1; transition-duration: 0s; }
 .map__reset[hidden] { display: none; }
 
-/* Маленькая карта: те же ячейки без картинок; прочитанные закрашены цветом истории целиком, история,
-   после которой стоит разрыв, обведена. Сетка шириной 6,4rem, ячейка прыжка — квадрат во всю её высоту
-   (шесть ячеек), отсюда равные доли. Тоннель — кольца градиентом. В строке состояния — название
-   истории под курсором или подпись прыжка. */
+/* Маленькая карта: та же компоновка без картинок, шириной 8rem. Прочитанные ячейки закрашены цветом
+   истории целиком, история, после которой стоит разрыв, обведена. Кнопка прыжка — без подписи, кольца
+   градиентом; в строке состояния — название истории под курсором (оно может быть шире карты). */
 .map_mini {
   flex: none;
-  width: 12.8rem;
-  grid-template-columns: 1fr 1fr;
+  width: 8rem;
 }
 
-.map_mini .map__cell { padding: 0; }
+.map_mini .map__cell { padding: 0; aspect-ratio: 1 / .46; }
 .map_mini .map__cell.is-read { background-color: var(--c); }
 .map_mini .map__cell.is-read:hover { background-color: color-mix(in srgb, var(--c), #fff 35%); }
 .map_mini .map__cell.is-here { box-shadow: inset 0 0 0 1px #fff; }
 
 .map_mini .map__jump {
-  background: repeating-radial-gradient(circle at 50% 50%, transparent 0 .125rem, var(--line) .125rem .175rem);
-  transition: background-color .4s ease;
-}
-
-.map_mini .map__jump:hover {
-  background-color: rgba(255, 255, 255, .25);
-  transition-duration: 0s;
+  height: 1.1rem;
+  margin-top: .35rem;
+  border-radius: .5rem;
 }
 
 .map_mini .map__status {
-  height: 1.1rem;
-  padding: 0 .35rem;
+  justify-content: center;
+  height: 1rem;
   font-size: .5rem;
 }
 
-.map_mini .map__status-text { padding: 0; }
+.map_mini .map__status-text {
+  flex: none;
+  padding: 0;
+  overflow: visible;
+}
 
 .is-light .map { --line: rgba(0, 0, 0, .3); color: #1a1a1a; }
 .is-light .map_mini .map__cell.is-here { box-shadow: inset 0 0 0 1px #1a1a1a; }
-.is-light .map_mini .map__cell:not(.is-read):hover,
-.is-light .map_mini .map__jump:hover { background-color: rgba(0, 0, 0, .2); }
+.is-light .map_mini .map__cell:not(.is-read):hover { background-color: rgba(0, 0, 0, .2); }
 
 @media (max-width: 760px) {
   .reader__nav { padding: 0 0 3rem; }
+  .map__status-text { padding: 0; }
   .map__status-text span:not(:first-of-type) { display: none; }
+  .map__reset { display: none; }
 }
 
 /* ---------- Разрыв между историями ----------
@@ -524,9 +696,10 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
 
 
 
-/* колонка текста по центру окна; правило снаружи сильнее :host в story.css */
+/* левое поле окна — такое же, как верхнее; колонка текста прижата к нему, справа остаётся широкое поле
+   (ширина колонки и кегли — STORY_CSS в narrative.js); правило снаружи сильнее :host в story.css */
 .reader__sheet .story-panel__text {
-  padding: 72px calc((100% - var(--text, 640px)) / 2) 120px;
+  padding: 72px 72px 120px;
   border-radius: inherit;
 }
 
@@ -535,6 +708,8 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
 
 @media (max-width: 760px) {
   .reader__sheet { border-radius: 0; }
+  .reader__sheet .story-panel__text { padding: 56px 24px 96px; }
+  .story-next { padding: 0 24px 96px; }
 }
 
 /* модульная сетка на 12 колонок поверх всего (клавиша G) — только для разметки, нажатия не ловит */
@@ -570,7 +745,7 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
 .intro__hero {
   display: flex;
   justify-content: center;
-  padding: 200px 0 40px;
+  padding: 168px 0 48px;
   color: #fff;
   text-align: center;
 }
@@ -606,7 +781,7 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
 }
 
 .reader__hero-text {
-  margin: 44px 0 0;
+  margin: 28px 0 0;
   font: 16px/23px "YS Text", "Helvetica Neue", Helvetica, Arial, sans-serif;
   letter-spacing: .01em;
   opacity: .85;
@@ -637,7 +812,7 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
 .narrative-crumbs {
   position: absolute;
   z-index: 20;
-  top: 152px;
+  top: 120px;
   left: calc(max(0px, (100vw - var(--section-max-width, 1368px)) / 2) + var(--layout-padding-horizontal, 36px));
 }
 
@@ -647,8 +822,10 @@ html:has(.tiles_v4)::-webkit-scrollbar { display: none; }
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 24px;
+  box-sizing: border-box;
+  max-width: 824px;
   margin-top: -48px;
-  padding: 0 calc((100% - var(--text, 640px)) / 2) 120px;
+  padding: 0 72px 120px;
 }
 
 .story-next__item {
