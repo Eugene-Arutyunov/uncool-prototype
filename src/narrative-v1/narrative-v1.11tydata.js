@@ -49,6 +49,7 @@ Object.assign(net.tiles, {
   "story:Народные сайты": swap("narodnye-sayty", true),
   "event:Такси купило Foodfox": swap("foodfox-bag"),
   "tech:Такси": swap("taksi-dark"),
+  "event:Водители Такси повезли заказы Лавки и Еды": swap("taksi-dostavka-trunk"),
 });
 
 const bare = (ref) => ref.replace(/\?$/, "");
