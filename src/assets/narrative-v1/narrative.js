@@ -178,6 +178,8 @@
       clouds: [[0, -0.04, 0.5, 0.5, -0.5], [1, 0.58, 0.1, 0.42, -0.3], [2, 0.36, 0.62, 0.6, 1]] },
     "Яндекс Браузер": { sprite: "brauzer", w: 386, h: 391, shine: "brauzer-shine" },
     "Толока — народное обучение ИИ": { sprite: "toloka", w: 426, h: 422 },
+    /* Спамооборона: знак выдавлен в объём, тёмно-серый металл */
+    "Спамооборона": { sprite: "spamooborona", w: 404, h: 412 },
   };
   var MODEL_FRAMES = 13, MODEL_DIR = "/assets/narrative-v1/models/";
   var models = [], modelsQueued = false;
